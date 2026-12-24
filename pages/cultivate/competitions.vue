@@ -1,39 +1,6 @@
 <script setup>
-const data = {
-    links: [
-        {
-
-            label: '课程建设',
-            to: '/cultivate/course',
-
-        },
-        {
-
-            label: '教学改革',
-            to: '/cultivate/teach',
-
-        },
-        {
-
-            label: '学科竞赛',
-            to: '/cultivate/competitions',
-
-        },
-        {
-
-            label: '教学奖励',
-            to: '/cultivate/awards',
-
-        },
-        {
-
-            label: '团队建设',
-            to: '/cultivate/team',
-
-        },
-    ],
-    name: '人才培养',
-}
+import {sections} from '~/utils/navigation'
+const data = sections.cultivate
 
 const { data: records, error } = await useFetch(`${useRuntimeConfig().public.apiBase}/composition`)
 const rows = computed(() => [...(records.value || [])].sort((a,b) => b.time-a.time))

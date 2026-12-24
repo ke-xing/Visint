@@ -26,9 +26,10 @@ func SetupRoutes(app *fiber.App) {
 	app.Get("/backend/teachers", GetTeachers)
 	app.Get("/backend/students", GetStudents)
 	app.Get("/backend/news", GetNews)
+	app.Get("/backend/content", ReadPublication)
 	app.Get("/backend/awards", GetAwards)
 	app.Get("/backend/teachawards", GetTeachAwards)
-	// app.Get("/appheader", AppHeader)
+
 	app.Get("/backend/index", Index)
 	app.Get("/backend/profile", Profile)
 	app.Get("/backend/team", Team)
@@ -52,48 +53,28 @@ func SetupRoutes(app *fiber.App) {
 		},
 	}), Login)
 
-	// Every route registered below requires a valid admin session. This includes
-	// legacy add-* endpoints because the old admin UI calls them directly.
-	app.Use("/backend", RequireAdmin)
-	app.Get("/backend/admin/upload-policy", UploadPolicy)
-
-	// Authenticated writes are limited independently from login attempts. This
-	// prevents an administrator credential or session from being used for bulk
-	// content flooding without imposing a process-wide lockout.
-	adminWrites := app.Group("/backend", newWriteLimiter())
-	adminWrites.Post("/admin/index/upimg", UploadIndex)
-	adminWrites.Post("/admin/profile/edit", EditProfile)
-	adminWrites.Post("/admin/index/changeavatar", ChangeAvatar)
-	adminWrites.Post("/admin/editteacher", EditTeacher)
-	adminWrites.Post("/admin/editstudent", EditStudent)
-	adminWrites.Post("/admin/editgradua", EditGradua)
-	adminWrites.Post("/admin/editaward", EditAward)
-	adminWrites.Post("/admin/editproject", EditProject)
-	adminWrites.Post("/admin/editcomposition", EditComposition)
-	adminWrites.Post("/admin/editteachaward", EditTeachAward)
-	adminWrites.Post("/admin/editnews", EditNews)
-	adminWrites.Post("/admin/docx", Docx)
-
-	// Legacy create endpoints used by the existing admin UI.
-	adminWrites.Post("/addteacher", CreateTeacher)
-	adminWrites.Post("/addstudent", CreateStudent)
-	adminWrites.Post("/addaward", CreateAward)
-	adminWrites.Post("/addteachaward", CreateTeachAward)
-	adminWrites.Post("/addnews", CreateNews)
-	adminWrites.Post("/addgraduas", CreateGradua)
-	adminWrites.Post("/addcomposition", CreateComposition)
-	adminWrites.Post("/addproject", CreateProject)
-
-	// Legacy admin reads and deletes.
-	app.Get("/backend/admin/index/getimg", IndexImgs)
-	adminWrites.Delete("/admin/index/delimg", DelImg)
-	adminWrites.Delete("/admin/delteacher", DeleTeacher)
-	adminWrites.Delete("/admin/delstudent", DeleStudent)
-	adminWrites.Delete("/admin/delgradua", DeleGradua)
-	adminWrites.Delete("/admin/delaward", DeleAward)
-	adminWrites.Delete("/admin/delproject", DeleProject)
-	adminWrites.Delete("/admin/delcomposition", DeleComposition)
-	adminWrites.Delete("/admin/delteachaward", DeleTeachAward)
-	adminWrites.Delete("/admin/delnews", DeleNews)
-	adminWrites.Post("/admin/mkdir", Mkdir)
+	// The API boundary is explicit: public reads above; authenticated commands below.
+	app.Use("/backend/admin", RequireAdmin)
+	admin := app.Group("/backend/admin")
+	admin.Get("/upload-policy", UploadPolicy)
+	admin.Get("/media/images", IndexImgs)
+	writes := admin.Group("", newWriteLimiter())
+	writes.Post("/content", PublishBody)
+	writes.Post("/imports/text", EditProfile)
+	writes.Post("/imports/document", Docx)
+	writes.Post("/media/images", UploadIndex)
+	writes.Put("/media/avatar", ChangeAvatar)
+	writes.Delete("/media/images", DelImg)
+	writes.Post("/media/folders", Mkdir)
+	for _, res := range []struct {
+		name                 string
+		create, edit, remove fiber.Handler
+	}{
+		{"teacher", CreateTeacher, EditTeacher, DeleTeacher}, {"student", CreateStudent, EditStudent, DeleStudent}, {"gradua", CreateGradua, EditGradua, DeleGradua}, {"news", CreateNews, EditNews, DeleNews}, {"award", CreateAward, EditAward, DeleAward}, {"teachaward", CreateTeachAward, EditTeachAward, DeleTeachAward}, {"project", CreateProject, EditProject, DeleProject}, {"composition", CreateComposition, EditComposition, DeleComposition},
+	} {
+		path := "/records/" + res.name
+		writes.Post(path, res.create)
+		writes.Put(path+"/:id", consistentRecordID, res.edit)
+		writes.Delete(path+"/:id", res.remove)
+	}
 }

@@ -16,6 +16,12 @@ import (
 func main() {
 	config.Connect()
 	if len(os.Args) > 1 {
+		if len(os.Args) == 2 && os.Args[1] == "import-content" {
+			if err := api.ImportPublications(); err != nil {
+				panic(err)
+			}
+			return
+		}
 		if len(os.Args) != 2 || os.Args[1] != "migrate" {
 			panic("usage: backend [migrate]")
 		}

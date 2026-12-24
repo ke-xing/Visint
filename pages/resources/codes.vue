@@ -1,21 +1,6 @@
 <script setup>
-const data = {
-    links: [
-        {
-
-            label: '数据集',
-            to: '/resources/database',
-
-        },
-        {
-
-            label: '代码集',
-            to: '/resources/codes',
-
-        },
-    ],
-    name: '资源共享'
-}
+import {sections} from '~/utils/navigation'
+const data = sections.resources
 </script>
 
 <template>

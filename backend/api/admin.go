@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
@@ -164,10 +165,28 @@ func EditProfile(c *fiber.Ctx) error {
 	if filepath.Ext(mdFilePath) != ".md" {
 		return c.Status(400).SendString("正文必须保存为 .md")
 	}
+	key := ""
+	for slug, source := range sectionSources {
+		p, _ := resolvePublicPath(source)
+		if mdFilePath == p {
+			key = "section/" + slug
+			break
+		}
+	}
+	if key == "" {
+		return c.Status(400).SendString("请选择已有栏目或使用记录的网页正文编辑器")
+	}
+	body, err := markdownBody([]byte(content))
+	if err != nil {
+		return c.SendStatus(400)
+	}
 	if err := atomicSave(mdFilePath, strings.NewReader(content)); err != nil {
 		return c.Status(500).SendString("保存失败，原文未替换")
 	}
-	return c.Status(fiber.StatusOK).SendString("内容已成功保存到md文件")
+	if err = storeBody(config.DB, key, body); err != nil {
+		return c.SendStatus(500)
+	}
+	return c.SendString("已导入并发布为网页正文")
 }
 
 func ChangeAvatar(c *fiber.Ctx) error {
@@ -883,7 +902,8 @@ func Docx(c *fiber.Ctx) error {
 		return badValidation(c, err)
 	}
 
-	dstPath, err := resolvePublicPath(filepath.Join("md", "news", filepath.Base(folder)+strings.ToLower(filepath.Ext(file.Filename))))
+	source := filepath.Join("md", "news", fmt.Sprintf("%s-%d%s", folder, time.Now().UnixNano(), strings.ToLower(filepath.Ext(file.Filename))))
+	dstPath, err := resolvePublicPath(source)
 	if err != nil || folder == "" {
 		return c.Status(fiber.StatusBadRequest).SendString("文档编号无效")
 	}
@@ -898,8 +918,19 @@ func Docx(c *fiber.Ctx) error {
 	if err := saveMedia(c, file, dstPath, maxDocxBytes); err != nil || c.Response().StatusCode() != 200 {
 		return err
 	}
-	if err := config.DB.Model(&news).Update("md_url", "/backend/public/md/news/"+folder+strings.ToLower(filepath.Ext(file.Filename))).Error; err != nil {
-		return c.Status(500).SendString("文件已保存，但新闻未关联，请重试")
+	body, err := convertFile(dstPath)
+	if err != nil || strings.TrimSpace(body) == "" {
+		os.Remove(dstPath)
+		return c.Status(422).SendString("未能提取可发布的正文，原网页未更改。请使用可复制文本的 PDF 或标准 DOCX。")
 	}
-	return c.SendString("文档已保存并关联至新闻")
+	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if e := storeBody(tx, fmt.Sprintf("news/%d", news.ID), body); e != nil {
+			return e
+		}
+		return tx.Model(&news).Update("md_url", "/backend/public/"+filepath.ToSlash(source)).Error
+	})
+	if err != nil {
+		return c.Status(500).SendString("发布失败，原网页未更改")
+	}
+	return c.SendString("文档已导入，网页版正文已发布")
 }

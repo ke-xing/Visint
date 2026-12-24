@@ -1,84 +1,16 @@
 <script setup>
 const api = useContentApi()
-const data = {
-  links: [
-    {
-      label: "研究方向",
-      to: "/research/directions",
-      items: [
-        {
-          item: {
-            label: "计算机视觉",
-            to: "",
-          },
-        },
-        {
-          item: {
-            label: "数据挖掘",
-            to: "",
-          },
-        },
-        {
-          item: {
-            label: "智慧交通",
-            to: "",
-          },
-        },
-      ],
-    },
-    {
-      label: "科研成果",
-      to: "/research/results/output",
-      items: [
-        {
-          item: {
-            label: "科研成果",
-            to: "/research/results/output",
-          },
-        },
-        {
-          item: {
-            label: "科研论文",
-            to: "/research/results/paper",
-          },
-        },
-        {
-          item: {
-            label: "专利/软著",
-            to: "/research/results/patent",
-          },
-        },
-        {
-          item: {
-            label: "科技奖励",
-            to: "/research/results/award",
-          },
-        },
-      ],
-    },
-    {
-      label: "科研项目",
-      to: "/research/projects",
-    },
-    {
-      label: "科研支撑",
-      to: "/research/situations",
-    },
-  ],
-  name: "科学研究",
-};
+import {sections} from '~/utils/navigation'
+const data = sections.research;
 
 
-import { contentRenderer } from '~/utils/content'
 import { onMounted } from "vue";
 
-const md = contentRenderer(true);
 const jsondata = await api.get('awards');
 const awards = ref([]);
 let t_data = jsondata;
 
 onMounted(async () => {
-  await api.profiles(t_data, md);
 
   awards.value = t_data.sort((a,b) => a.rank - b.rank);
 });

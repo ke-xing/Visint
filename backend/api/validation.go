@@ -191,7 +191,7 @@ func validateDocxFilename(filename string) error {
 }
 
 func queryRecordID(c *fiber.Ctx) (uint, error) {
-	raw := strings.TrimSpace(c.Query("id"))
+	raw := strings.TrimSpace(c.Params("id"))
 	if raw == "" {
 		return 0, validationError("记录ID不能为空")
 	}
@@ -270,4 +270,18 @@ func badValidation(c *fiber.Ctx, err error) error {
 	return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 		"error": err.Error(),
 	})
+}
+
+func consistentRecordID(c *fiber.Ctx) error {
+	id, err := queryRecordID(c)
+	if err != nil {
+		return badValidation(c, err)
+	}
+	var body struct {
+		ID uint `json:"id"`
+	}
+	if err := c.BodyParser(&body); err != nil || id != body.ID {
+		return c.Status(400).SendString("记录编号不一致")
+	}
+	return c.Next()
 }

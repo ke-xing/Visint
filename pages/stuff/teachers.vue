@@ -1,26 +1,10 @@
 <script setup>
 const api = useContentApi()
-const data = {
-    links: [
-        {
-            label: '师资力量',
-            to: '/stuff/teachers',
-        },
-        {
-            label: '学生培养',
-            to: '/stuff/understudents',
-        },
-        {
-            label: '桃李天下',
-            to: '/stuff/graduatestudents',
-        },
-    ],
-    name: '研究人员',
-}
+import {sections} from '~/utils/navigation'
+const data = sections.stuff
 
 
 
-import { contentRenderer } from '~/utils/content'
 import {onMounted } from 'vue';
 
 
@@ -30,7 +14,6 @@ import {onMounted } from 'vue';
 
 
 
-const md = contentRenderer(true)
 
 const jsondata = await api.get('teachers')
 const teachers=ref([])
@@ -39,8 +22,6 @@ let t_data = jsondata
 
 onMounted(
     async ()=>{
-    
-        await api.profiles(t_data, md);
 
         teachers.value=t_data.sort((a,b) => a.rank - b.rank)
     

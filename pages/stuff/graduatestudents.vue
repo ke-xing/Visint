@@ -1,21 +1,6 @@
 <script setup>
-const data = {
-  links: [
-    {
-      label: "师资力量",
-      to: "/stuff/teachers",
-    },
-    {
-      label: "学生培养",
-      to: "/stuff/understudents",
-    },
-    {
-      label: "桃李天下",
-      to: "/stuff/graduatestudents",
-    },
-  ],
-  name: "研究人员",
-};
+import {sections} from '~/utils/navigation'
+const data = sections.stuff
 const { data: records, error } = await useFetch(`${useRuntimeConfig().public.apiBase}/gradua`)
 const rows = computed(() => [...(records.value || [])].sort((a,b) => b.grade-a.grade))
 const columns = [{"key": "grade", "label": "年级"}, {"key": "name", "label": "姓名"}, {"key": "major", "label": "专业"}, {"key": "work", "label": "毕业去向"}]

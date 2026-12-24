@@ -4,6 +4,8 @@ import (
 	"backend/config"
 	"backend/model"
 	"encoding/json"
+	"fmt"
+	"gorm.io/gorm"
 
 	"os"
 	"path/filepath"
@@ -188,7 +190,6 @@ func CreateTeacher(c *fiber.Ctx) error {
 		Rank    int    `json:"rank"`
 		Content string `json:"content"`
 		Img     string `json:"img"`
-		Md      string `json:"md"`
 	}
 
 	// 读取请求体中的JSON数据
@@ -217,41 +218,23 @@ func CreateTeacher(c *fiber.Ctx) error {
 	if err != nil {
 		return badValidation(c, err)
 	}
-	md, err := validatePublicAssetPath(teacherData.Md, "文档地址")
-	if err != nil {
-		return badValidation(c, err)
-	}
-
-	mdFilePath, err := resolvePublicPath(md)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("文档路径无效")
-	}
-
-	// 打开文件，使用os.O_WRONLY|os.O_CREATE|os.O_TRUNC模式
-	file, err := os.OpenFile(mdFilePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
-	}
-	defer file.Close()
-
-	// 将接收到的字符串内容转换为字节切片，以便写入文件
-	contentBytes := []byte(content)
-
-	// 将内容写入文件
-	_, err = file.Write(contentBytes)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
-	}
-
 	var teacher model.Teacher
 
 	teacher.ImgURL = img
-	teacher.MdURL = md
 	teacher.Name = name
 	teacher.Rank = teacherData.Rank
 	teacher.LinkURL = link
 
-	err = model.CreateTeacher(config.DB, &teacher)
+	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if e := model.CreateTeacher(tx, &teacher); e != nil {
+			return e
+		}
+		body, e := markdownBody([]byte(content))
+		if e != nil {
+			return e
+		}
+		return storeBody(tx, fmt.Sprintf("teacher/%d", teacher.ID), body)
+	})
 
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -449,7 +432,6 @@ func CreateStudent(c *fiber.Ctx) error {
 		Grade    int    `json:"grade"`
 		Content  string `json:"content"`
 		Img      string `json:"img"`
-		Md       string `json:"md"`
 	}
 
 	// 读取请求体中的JSON数据
@@ -478,41 +460,23 @@ func CreateStudent(c *fiber.Ctx) error {
 	if err != nil {
 		return badValidation(c, err)
 	}
-	md, err := validatePublicAssetPath(studentData.Md, "文档地址")
-	if err != nil {
-		return badValidation(c, err)
-	}
-
-	mdFilePath, err := resolvePublicPath(md)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("文档路径无效")
-	}
-
-	// 打开文件，使用os.O_WRONLY|os.O_CREATE|os.O_TRUNC模式
-	file, err := os.OpenFile(mdFilePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
-	}
-	defer file.Close()
-
-	// 将接收到的字符串内容转换为字节切片，以便写入文件
-	contentBytes := []byte(content)
-
-	// 将内容写入文件
-	_, err = file.Write(contentBytes)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
-	}
-
 	var student model.Student
 
 	student.ImgURL = img
-	student.MdURL = md
 	student.Name = name
 	student.Grade = studentData.Grade
 	student.Category = category
 
-	err = model.CreateStudent(config.DB, &student)
+	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if e := model.CreateStudent(tx, &student); e != nil {
+			return e
+		}
+		body, e := markdownBody([]byte(content))
+		if e != nil {
+			return e
+		}
+		return storeBody(tx, fmt.Sprintf("student/%d", student.ID), body)
+	})
 
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -530,7 +494,6 @@ func CreateAward(c *fiber.Ctx) error {
 		Rank    int    `json:"rank"`
 		Content string `json:"content"`
 		Img     string `json:"img"`
-		Md      string `json:"md"`
 	}
 
 	// 读取请求体中的JSON数据
@@ -555,40 +518,22 @@ func CreateAward(c *fiber.Ctx) error {
 	if err != nil {
 		return badValidation(c, err)
 	}
-	md, err := validatePublicAssetPath(teacherData.Md, "文档地址")
-	if err != nil {
-		return badValidation(c, err)
-	}
-
-	mdFilePath, err := resolvePublicPath(md)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("文档路径无效")
-	}
-
-	// 打开文件，使用os.O_WRONLY|os.O_CREATE|os.O_TRUNC模式
-	file, err := os.OpenFile(mdFilePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
-	}
-	defer file.Close()
-
-	// 将接收到的字符串内容转换为字节切片，以便写入文件
-	contentBytes := []byte(content)
-
-	// 将内容写入文件
-	_, err = file.Write(contentBytes)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
-	}
-
 	var teacher model.Award
 
 	teacher.ImgURL = img
-	teacher.MdURL = md
 	teacher.Name = name
 	teacher.Rank = teacherData.Rank
 
-	err = model.CreateAward(config.DB, &teacher)
+	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if e := model.CreateAward(tx, &teacher); e != nil {
+			return e
+		}
+		body, e := markdownBody([]byte(content))
+		if e != nil {
+			return e
+		}
+		return storeBody(tx, fmt.Sprintf("award/%d", teacher.ID), body)
+	})
 
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{

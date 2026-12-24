@@ -8,7 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
       for(const path of ['/','/stuff/teachers','/research/projects','/news','/research/situations']){
         await page.goto('http://localhost:18480'+path)
         await page.getByText('常用链接：').waitFor()
-        if(path==='/stuff/teachers') await page.waitForFunction(()=>document.querySelectorAll('.markdown-body').length>0)
+        if(path==='/stuff/teachers') await page.waitForFunction(()=>document.querySelectorAll('.native-prose').length>0)
         const info=await page.evaluate(()=>({
           overflow:document.documentElement.scrollWidth-innerWidth,
           jsKiB:Math.round(performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname.endsWith('.js')).reduce((a,r)=>a+r.decodedBodySize,0)/1024)

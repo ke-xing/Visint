@@ -1,26 +1,31 @@
-# Visint / ICIT 源码恢复备份
+# ICIT · 中心网站与内容发布平台
 
-**重构分支使用说明：** 本分支保留恢复版的官网视觉与路由，但已改变服务启动、数据库迁移和管理端写接口。请按 `OPERATIONS.md` 运行；以下为恢复基线的来源说明，旧版启动方式不要用于本分支。
+主站保留中心标识、蓝色导航和栏目结构。新闻、人员介绍和栏目长文以语义化网页展示；Word、Markdown 和 PDF 只作为**导入源**，不是访客端的展示协议。
 
-**这是恢复版，不是生产源码的原样归档，也不是可独立还原生产数据的整机备份。** 分支 `backup/production-recovery-20261224` 从官网提交 `bf64f9d` 建立，没有部署步骤会自动连接生产服务器。
+| 责任 | 位置 |
+|---|---|
+| 公开页面、响应式布局、栏目导航 | `pages/`、`components/`、`utils/navigation.js` |
+| 网页正文的显示和排版 | `components/PublishedBody.vue`、`assets/css/publications.css` |
+| 管理工作台、记录表单、所见即所得正文编辑 | `admin/` |
+| 媒体、文档导入、正文净化、修订冲突检查 | `backend/api/` |
+| 结构化数据、内容历史和显式数据库迁移 | `backend/model/`、`backend/migrations/` |
+| 部署示例、备份与恢复 | `ops/`、`OPERATIONS.md` |
 
-| 目录 | 来源及边界 |
-| --- | --- |
-| `pages/`、`components/`、`plugins/` 等 | 原 Nuxt 官网源码，依据本地生产客户端入口 `CSZ95SV4.js` 及其实际引用的页面代码块校正。生产构建 ID：`88e34439-556f-4773-9b8c-b20dee092890`，时间：2024-12-10 09:24:02 UTC。共 24 条页面路由。 |
-| `public/header/`、`public/favicon.ico` | 从部署快照保留的界面资源。不包括数据库内容、人员照片、新闻或上传目录。 |
-| `backend/` | 从服务器快照恢复的 Go/Fiber/GORM 源码和测试。数据库连接改为必填环境变量，五处图库目录改为相对工作目录；未改变生产服务器。 |
-| `admin/` | **重写**的独立静态管理端，不是生产 Nuxt 管理端原工程。以已知 `/myhome/...` 路径、Go 路由和字段为依据，提供登录、八类记录的增删改查、图片、Markdown 与 DOCX 管理；没有重现原管理端的视觉设计。 |
+## 发布模型
 
-官网重写部分包括 `/PageIndex` 的文档预览入口、新闻 DOCX 详情、项目/毕业生/竞赛/教学奖励的表格以及科研支撑图库。首页新闻排序、轮播链接、教师排序、科研奖励、页脚和接口前缀也做了修正。`/PageIndex` 无文档时显示空状态。尚未逐页和生产做像素对比。
+正文由稳定的栏目名或业务记录 ID 标识，而非服务器文件路径。公开读取接口为 `GET /backend/content?key=news/6`。登录后的发布请求携带 `key`、`html`、`revision`；服务器净化 HTML 后以事务更新 PostgreSQL，并保留上一版。编辑遇到 `409` 表示有新版本，不会以旧值覆盖。
 
-## 在隔离环境启动
+管理员可以直接编排段落、标题、列表和站内图片，也可导入文件。DOCX 的正文、常见标题、文本样式、表格和内嵌常见位图转换成网页；PDF 目前只提取可复制的文本，不做 OCR 或复杂版式复刻。复杂文档要做编辑校对。上传原件与发布内容分开，前端不加载 Office 或 Markdown 解析库。
 
-1. **官网**：使用 Node 22 和 pnpm 9.15.9。在根目录运行 `corepack pnpm install --frozen-lockfile`、`corepack pnpm build`，然后 `node .output/server/index.mjs`。浏览器默认访问同源 `/backend`，也可用 `NUXT_PUBLIC_API_BASE` 指定测试 API。不提供后端时数据页无法显示真实内容。
-2. **后端**：需要 PostgreSQL、Go 1.23.2 或兼容版本，以及 HTTPS 证书。进入 `backend/`，从本地秘密管理工具注入 `DATABASE_URL`、`ADMIN_USERNAME`、`ADMIN_PASSWORD`（至少 12 字符）、`ADMIN_SESSION_SECRET`（至少 32 字符），运行 `go test ./...`，再运行 `go run .`。**首次启动会自动迁移表，请只指向专用测试库。** 原部署的证书路径和监听端口保留在 `main.go`；测试部署需提供自己的证书。资源读写相对于 `backend/public/`，需单独准备测试目录和素材。部分旧数据或 Go 返回的资源 URL 仍指向原域名；如需离线演练，请使用模拟数据或在隔离环境改写为测试地址。
-3. **管理端**：将 `admin/` 的内容复制到测试站点静态根目录的 `myhome/` 下，**以同源 HTTPS** 提供服务。`/myhome/admin.js` 应返回 JavaScript；其他不存在的 `/myhome/...` 路径回退到 `/myhome/index.html`。如需独立登录入口，让 `/login` 也返回该 HTML。将 `/backend/` 转发到 **测试** Go 服务，保留路径前缀；其余路径转发到官网。管理端不将密码或返回的令牌写入浏览器存储，写请求依赖后端的 HttpOnly Cookie。
+## 首次运行 / 从旧版迁移
 
-## 验证
+1. 在隔离环境准备 PostgreSQL 和媒体副本。`cd backend`，设置 `DATABASE_URL` 等变量（见 `OPERATIONS.md`），执行 `go run . migrate`。
+2. **旧站升级**：把媒体副本置于当前工作目录 `public/` 下，执行 `go run . import-content`。导入器按数据库中未删除记录及栏目清单读取源文件，提取图片、保存网页正文；重复运行不覆盖已经编辑的版本。纯新站无需此命令。部署环境需要 `pdftotext` 才能导入 PDF。
+3. 抽查栏目长文、带图新闻、表格、人员信息，核对有效记录数、正文非空率和图片可达率。未通过验收时不要切换旧站。
+4. 运行 Go 服务，再通过 `corepack pnpm install --frozen-lockfile && corepack pnpm build` 构建主站。前后端及管理端通过同一 HTTPS 入口提供服务。只读预览不签发管理会话。
 
-- 后端单元测试：`cd backend && go test ./...`。
-- 浏览器冒烟测试：先在根目录构建，然后 `NITRO_HOST=127.0.0.1 NITRO_PORT=18473 node .output/server/index.mjs`。另一个终端设置 `PLAYWRIGHT_MODULE` 为本地 `playwright-core` 模块路径、`CHROME_BIN` 为 Chrome 可执行文件路径，运行 `node tests/recovery-smoke.cjs`。脚本拦截 API，用模拟数据检查官网路由和管理端登录、新增项目，不读取账户、不操作真实数据库。
-- 构建和模拟测试不代替真实数据库、上传文件、证书、权限及反向代理联调。生产数据库、密钥、会话、服务器配置及原始上传资料均不在 Git 中；这些应加密、限权并单独备份。
+## 验证与回退
+
+运行 `cd backend && go test ./... && go vet ./...`。`tests/recovery-smoke.cjs` 用模拟 API 检查公开路由、正文渲染和管理流程，并禁止正文页回退到源文档请求。真实升级应另外在数据副本上验收。
+
+Git 只使用 `master` 和版本标签。旧版源码可从 `v1.1.0`（恢复基线）和 `v2.0.0-rc.6` 查询，不另留复制工程。升级前请备份数据库与媒体；不能以回退 Git 提交代替回退数据。

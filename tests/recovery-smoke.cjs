@@ -28,14 +28,15 @@ const base = 'http://127.0.0.1:18473'
       }
       if (!path.startsWith('/backend/')) return r.continue()
       const key = path.slice(9)
+      if(key==='content')return r.fulfill({json:{key:url.searchParams.get('key'),html:'<p>已发布测试正文</p>',revision:1}})
       if(key==='admin/upload-policy') return r.fulfill({json:{images:['.png','.jpg','.webp','.gif'],documents:['.docx','.pdf'],imageBytes:64*1048576,documentBytes:128*1048576,textBytes:8*1048576}})
       if (r.request().method() === 'POST') {
         assert.equal(r.request().headers()['x-visint-request'],'admin')
         writes.push(key)
-        if (key === 'addproject') projects.push({ID:6,...r.request().postDataJSON()})
+        if (key === 'admin/records/project') projects.push({ID:6,...r.request().postDataJSON()})
         return r.fulfill({json:{}})
       }
-      if (key.startsWith('public/md/')) return r.fulfill({body:'模拟正文'})
+      if (key.startsWith('public/md/')) {errors.push('网页读取了源文档：'+key);return r.abort()}
       const data = {index:{img_urls:[]},profile:{img_urls:[]},news,project:projects,getnewsbyid:news[0]}
       return r.fulfill({json:data[key] ?? []})
     })
@@ -46,6 +47,7 @@ const base = 'http://127.0.0.1:18473'
       await page.getByText('常用链接：').waitFor()
       if (path === '/research/projects') await page.getByText('模拟项目').waitFor()
       if (['/','/news','/article'].includes(path)) await page.getByText('模拟新闻').first().waitFor()
+      if (['/article','/profile','/about','/cultivate/course','/research/results/paper'].includes(path))await page.locator('.native-prose p').first().waitFor()
       await snapshot(file.replaceAll('/','--').replace('.vue',''))
     }
     await page.goto(base+'/myhome/research/project')
@@ -71,7 +73,7 @@ const base = 'http://127.0.0.1:18473'
     await page.locator('[name=file]').setInputFiles(['甲.png','乙.png'].map(name=>({name,mimeType:'image/png',buffer:Buffer.from('fixture')})))
     await page.getByRole('button',{name:'执行'}).click()
     await page.waitForFunction(()=>document.querySelector('#assetResult').textContent.includes('乙.png'))
-    assert.deepEqual(writes,['admin/login','addproject','admin/index/upimg','admin/index/upimg'])
+    assert.deepEqual(writes,['admin/login','admin/records/project','admin/media/images','admin/media/images'])
     assert.deepEqual(errors,[])
     console.log(`PASS ${routes.length} public routes; admin deep link, login, list and create with mock API`)
   } finally {await browser.close()}

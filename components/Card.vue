@@ -13,7 +13,7 @@ defineProps(['info'])
                 </NuxtLink>
             </div>
             <div class="w-full m-4">
-                <p v-html="info.profile" class="break-all w-full markdown-body"></p>
+                <PublishedBody :content-key="`award/${info.ID ?? info.id}`" />
             </div>
         </div>
     </UCard>

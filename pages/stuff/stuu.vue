@@ -1,22 +1,7 @@
 <script setup>
 const api = useContentApi()
-const data = {
-  links: [
-    {
-      label: "师资力量",
-      to: "/stuff/teachers",
-    },
-    {
-      label: "学生培养",
-      to: "/stuff/understudents",
-    },
-    {
-      label: "桃李天下",
-      to: "/stuff/graduatestudents",
-    },
-  ],
-  name: "研究人员",
-};
+import {sections} from '~/utils/navigation'
+const data = sections.stuff
 
 const under = ref([]);
 const master = ref([]);

@@ -1,88 +1,7 @@
 <script setup>
-const api = useContentApi()
-const data = {
-  links: [
-    {
-      label: "研究方向",
-      to: "/research/directions",
-      items: [
-        {
-          item: {
-            label: "计算机视觉",
-            to: "",
-          },
-        },
-        {
-          item: {
-            label: "数据挖掘",
-            to: "",
-          },
-        },
-        {
-          item: {
-            label: "智慧交通",
-            to: "",
-          },
-        },
-      ],
-    },
-    {
-      label: "科研成果",
-      to: "/research/results/output",
-      items: [
-        {
-          item: {
-            label: "科研成果",
-            to: "/research/results/output",
-          },
-        },
-        {
-          item: {
-            label: "科研论文",
-            to: "/research/results/paper",
-          },
-        },
-        {
-          item: {
-            label: "专利/软著",
-            to: "/research/results/patent",
-          },
-        },
-        {
-          item: {
-            label: "科技奖励",
-            to: "/research/results/award",
-          },
-        },
-      ],
-    },
-    {
-      label: "科研项目",
-      to: "/research/projects",
-    },
-    {
-      label: "科研支撑",
-      to: "/research/situations",
-    },
-  ],
-  name: "科学研究",
-};
+import {sections} from '~/utils/navigation'
+const data = sections.research;
 
-import { contentRenderer } from '~/utils/content'
-import { onMounted } from "vue";
-import "github-markdown-css";
-
-const md = contentRenderer(true);
-
-const patents = ref("");
-
-onMounted(async () => {
-  const response2 = await api.text('md/results/patents.md');
-
-  const text2 = response2;
-
-  patents.value = md.render(text2);
-});
 </script>
 
 <template>
@@ -91,11 +10,7 @@ onMounted(async () => {
       <AppSider :data="data" class="w-full"></AppSider>
     </div>
     <div class="flex-col m-8 w-full">
-      <div
-        id="patent"
-        v-html="patents"
-        class="break-all w-full markdown-body"
-      ></div>
+      <PublishedBody content-key="section/patent" label="专利 / 软著" />
     </div>
   </div>
 </template>

@@ -1,29 +1,12 @@
 <script setup>
 const api = useContentApi()
-const data = {
-  links: [
-    {
-      label: "师资力量",
-      to: "/stuff/teachers",
-    },
-    {
-      label: "学生培养",
-      to: "/stuff/understudents",
-    },
-    {
-      label: "桃李天下",
-      to: "/stuff/graduatestudents",
-    },
-  ],
-  name: "研究人员",
-};
+import {sections} from '~/utils/navigation'
+const data = sections.stuff
 
-import { contentRenderer } from '~/utils/content'
 import { onMounted } from "vue";
 
 import StudentCard from "~/components/StudentCard.vue";
 
-const md = contentRenderer(true);
 
 const under = ref([]);
 const master = ref([]);
@@ -34,7 +17,6 @@ const jsondata = await api.get('students');
 let t_data = jsondata;
 
 onMounted(async () => {
-  await api.profiles(t_data, md);
   t_data.sort((a,b) => a.grade-b.grade).forEach((student) => {
     if (student.category === "phd") {
       phd.value.push(student);

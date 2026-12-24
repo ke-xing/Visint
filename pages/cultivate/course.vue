@@ -1,58 +1,6 @@
 <script setup>
-const api = useContentApi()
-const data = {
-    links: [
-        {
-
-            label: '课程建设',
-            to: '/cultivate/course',
-
-        },
-        {
-
-            label: '教学改革',
-            to: '/cultivate/teach',
-
-        },
-        {
-
-            label: '学科竞赛',
-            to: '/cultivate/competitions',
-
-        },
-        {
-
-            label: '教学奖励',
-            to: '/cultivate/awards',
-
-        },
-        {
-
-            label: '团队建设',
-            to: '/cultivate/team',
-
-        },
-    ],
-    name: '人才培养',
-}
-import { contentRenderer } from '~/utils/content'
-import { onMounted } from 'vue';
-
-
-const md = contentRenderer(true)
-const tech = ref('')
-
-
-onMounted(
-    async () => {
-        const response1 = await api.text('md/course.md');
-
-        const text1 = response1
-
-        tech.value = md.render(text1)
-
-    }
-)
+import {sections} from '~/utils/navigation'
+const data = sections.cultivate
 </script>
 
 <template>
@@ -61,7 +9,7 @@ onMounted(
             <AppSider :data="data" class="w-full"></AppSider>
         </div>
         <div class="flex-col p-4 w-full">
-            <div id="tech" v-html="tech" class="p-4 break-all w-full markdown-body"></div>
+            <PublishedBody content-key="section/course" label="课程建设" />
         </div>
     </div>
 </template>

@@ -1,22 +1,5 @@
 <script setup>
-const api = useContentApi()
-import { contentRenderer } from '~/utils/content'
-import { ref, onMounted } from "vue";
-
-const md = contentRenderer();
-const markdownContent = ref("");
-
-
-const jsondata = await api.get('profile');
-const items = ref([]);
-
-// 通过 fetch 获取静态文件中的 Markdown 内容
-onMounted(async () => {
-  items.value = jsondata.img_urls;
-  const response = await api.text('md/profile/profile.md');
-  const text = response;
-  markdownContent.value = md.render(text);
-});
+const items=(await useContentApi().get("profile")).img_urls
 </script>
 
 <template>
@@ -26,11 +9,7 @@ onMounted(async () => {
         <div class="text-4xl font-bold">中心简介</div>
       </template>
 
-      <article
-        v-html="markdownContent"
-        class="break-all w-full markdown-body"
-  
-      ></article>
+      <PublishedBody content-key="section/profile" />
 
       <template #footer>
         <div class="flex-col justify-center items-center">

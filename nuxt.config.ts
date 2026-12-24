@@ -11,7 +11,6 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: [
     '@nuxt/ui',
-    '@nuxt/image',
     '@nuxtjs/tailwindcss',
 
   ],
@@ -19,6 +18,6 @@ export default defineNuxtConfig({
   runtimeConfig: { public: { apiBase: '/backend' } },
   css: [
     '~/assets/css/tailwind.css', // 如果你有自定义的 Tailwind CSS 文件
-    'github-markdown-css'
+    '~/assets/css/publications.css'
   ],
 })

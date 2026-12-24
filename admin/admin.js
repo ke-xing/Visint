@@ -3,11 +3,11 @@ const $ = selector => document.querySelector(selector)
 // Only preview deployments insert this meta tag. No privileged session is issued.
 const browsing = !!document.querySelector('meta[name="visint-preview"][content="readonly"]')
 const types = {
-  teacher: ['教师', 'teachers', 'name link rank', 'content img md'],
-  student: ['学生', 'students', 'name category grade', 'content img md'],
+  teacher: ['教师', 'teachers', 'name link rank', 'content img'],
+  student: ['学生', 'students', 'name category grade', 'content img'],
   gradua: ['毕业生', 'gradua', 'name category grade work major', ''],
   news: ['新闻', 'news', 'title abstract', 'time'],
-  award: ['科技奖励', 'awards', 'name rank', 'content img md'],
+  award: ['科技奖励', 'awards', 'name rank', 'content img'],
   project: ['科研项目', 'project', 'name time source', ''],
   composition: ['学科竞赛', 'composition', 'name time teacher award', ''],
   teachaward: ['教学奖励', 'teachawards', 'name time grade level man rank', '']
@@ -98,6 +98,39 @@ function publicAsset(value) {
     return url.pathname.startsWith('/backend/public/') ? url.pathname : null
   }catch{return null}
 }
+const sectionKeys={profile:'profile',about:'about','research/direction':'directions','research/results/output':'output','research/results/paper':'paper','research/results/patent':'patent','cultivate/team':'team','cultivate/teach':'teach','cultivate/course':'course'}
+let bodyRequest=0,bodyKey='',revision=0
+async function openBody(key){
+  const request=++bodyRequest
+  const value=await (await api('content?key='+encodeURIComponent(key))).json()
+  if(request!==bodyRequest)return
+  bodyKey=key;revision=value.revision||0
+  $('#publication').hidden=false;$('#bodyTools').hidden=browsing;$('#publishBody').hidden=browsing
+  const canvas=$('#bodyCanvas');canvas.contentEditable=String(!browsing);canvas.innerHTML=value.html || ''
+  $('#bodyStatus').textContent=revision?`已发布 · 修订 ${revision}`:'暂无已发布正文'
+}
+$('#bodyCanvas').oninput=()=>{if(!browsing)dirty=true}
+$('#bodyCanvas').onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
+$('#bodyCanvas').ondrop=e=>e.preventDefault()
+for(const b of document.querySelectorAll('[data-command]')){
+  b.onmousedown=e=>e.preventDefault()
+  b.onclick=()=>{if(browsing)return;$('#bodyCanvas').focus();document.execCommand(b.dataset.command,false,b.dataset.value || null)}
+}
+$('#bodyImage').onmousedown=e=>e.preventDefault()
+$('#bodyImage').onclick=()=>{
+  if(browsing)return
+  const value=prompt('输入资源管理中的站内图片地址');if(!value)return
+  const src=publicAsset(value);if(!src||!/\.(png|jpe?g|webp|gif)$/i.test(src)){msg('请选择有效的站内图片');return}
+  $('#bodyCanvas').focus();document.execCommand('insertImage',false,src)
+}
+$('#publishBody').onclick=async()=>{
+  if(browsing||!bodyKey)return
+  const b=$('#publishBody');b.disabled=true
+  try{
+    const result=await (await api('admin/content',json({key:bodyKey,revision,html:$('#bodyCanvas').innerHTML}))).json()
+    revision=result.revision;dirty=false;$('#bodyStatus').textContent=`已发布 · 修订 ${revision}`;msg('网页正文已发布')
+  }catch(err){msg(err.message)}finally{b.disabled=false}
+}
 function showImages(parent, items) {
   for(const item of items || []) {
     const url=publicAsset(item?.url || item); if(!url) continue
@@ -114,21 +147,16 @@ function recordPreview(row,kind) {
     if(!detail.open || detail.children.length>1)return
     const fields=document.createElement('dl');detail.append(fields)
     for(const [key,value] of Object.entries(row)){
-      if(!['string','number'].includes(typeof value) || value==='')continue
+      if(['md','folder','img_folder','profile'].includes(key)||!['string','number'].includes(typeof value) || value==='')continue
       const term=document.createElement('dt'),desc=document.createElement('dd')
       term.textContent=({...labels,ID:'编号',id:'编号',views:'阅读次数',profile:'简介',CreatedAt:'创建时间',UpdatedAt:'更新时间'})[key] || key
       desc.textContent=String(value);fields.append(term,desc)
     }
     showImages(detail,[row.img,...(row.imgs || [])])
-    const doc=publicAsset(row.md)
-    if(doc){
-      const link=document.createElement('a');link.href=doc;link.textContent='打开原始文档';link.target='_blank';link.rel='noopener';detail.append(link)
-      if(/\.md$/i.test(doc)){
-        const text=document.createElement('pre');detail.append(text)
-        fetch(doc).then(r=>{if(!r.ok)throw Error();return r.text()}).then(v=>text.textContent=v).catch(()=>text.textContent='未能读取正文')
-      }else if(kind==='news' && /\.(docx|pdf)$/i.test(doc)){
-        const read=document.createElement('a');read.href=`/article?id=${encodeURIComponent(row.id ?? row.ID)}`;read.target='_blank';read.rel='noopener';read.textContent='　在线阅读';detail.append(read)
-      }
+    if(['news','teacher','student','award'].includes(kind)){
+      const block=document.createElement('div');block.className='native-body';detail.append(block)
+      api('content?key='+encodeURIComponent(kind+'/'+(row.id??row.ID))).then(r=>r.json()).then(v=>{block.innerHTML=v.html||''}).catch(()=>{block.textContent='正文加载失败'})
+      if(kind==='news'){const link=document.createElement('a');link.href='/article?id='+encodeURIComponent(row.id);link.textContent='阅读网页全文';link.target='_blank';link.rel='noopener';detail.append(link)}
     }
   })
   return detail
@@ -137,6 +165,7 @@ async function openPage() {
   let path = location.pathname.replace(/^\/myhome\/?/,'')
   if (!Object.hasOwn(pages,path)) path = 'overview'
   activePage=path;dirty=false;msg('正在加载…')
+  bodyRequest++;bodyKey='';$('#publication').hidden=true
   $('#page').value = path
   $('#pageTitle').textContent=pages[path][0];$('#groupName').textContent=sectionOf(path)
   for(const a of $('#nav').querySelectorAll('a')){if(a.dataset.path===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
@@ -153,32 +182,31 @@ async function openPage() {
   if(kind==='overview')return overview()
   if (records) { $('#type').value = kind; await load(); return }
   if (kind === 'placeholder') { msg('官网此栏目为“待补充”，后端未提供数据接口。'); return }
+  if(sectionKeys[path]){await openBody('section/'+sectionKeys[path]);if(activePage!==path)return}
   if(browsing) {
-    const source=kind==='markdown' ? 'public/'+target : path==='home' ? 'index' : 'cultivate/situations/imgs1'
+    if(kind==='markdown'&&!['profile','cultivate/team','research/direction'].includes(path)){msg('');return}
+    if(path==='research/direction'){const result=$('#assetResult');result.parentElement.hidden=false;$('#assets').hidden=true;showImages(result,['/backend/public/img/directions/0.png']);msg('');return}
+    const source=path==='profile'?'profile':path==='cultivate/team'?'team':path==='home'?'index':'cultivate/situations/imgs1'
     const response=await api(source)
-    const value=kind==='markdown' ? await response.text() : await response.json()
+    const value=await response.json()
     if($('#page').value!==path) return
     const result=$('#assetResult');result.parentElement.hidden=false;$('#assets').hidden=true
     result.style.whiteSpace='pre-wrap';result.style.overflowWrap='anywhere'
     result.textContent=typeof value==='string'?value:''
     if(value && typeof value!=='string')showImages(result,value.img_urls || value)
-    const extras={profile:['profile'],'cultivate/team':['team'],'research/support':['public/md/situations/0.md','public/md/situations/1.md','cultivate/situations/imgs2','cultivate/situations/imgs3'],'research/direction':['image']}
+    const extras={'research/support':['content?key=section/support-1','content?key=section/support-2','cultivate/situations/imgs2','cultivate/situations/imgs3']}
     for(const source of extras[path] || []){
       if($('#page').value!==path)return
       if(source==='image'){showImages(result,['/backend/public/img/directions/0.png']);continue}
       const reply=await api(source), extra=source.endsWith('.md')?await reply.text():await reply.json()
       if($('#page').value!==path)return
-      if(typeof extra==='string')result.append('\n',extra,'\n');else showImages(result,extra?.img_urls || extra || [])
+      if(source.startsWith('content?')){const section=document.createElement('div');section.className='native-body';section.innerHTML=extra.html||'';result.append(section)}else showImages(result,extra?.img_urls || extra || [])
     }
     msg(pages[path][0]);return
   }
   const form = $('#assets').elements; form.op.value = kind; form.target.value = target
   assetControls()
-  if (kind === 'markdown') {
-    const response = await api('public/'+target)
-    const text=await response.text()
-    if ($('#page').value === path){form.content.value=text;assetControls()}
-  }
+  if(kind==='markdown'){form.content.value='';$('#policyHint').textContent='此处仅用于批量导入替换；日常编辑请使用上方网页正文编辑器。'}
   msg(pages[path][0])
 }
 function locked() { $('main').hidden = true; $('#login').hidden = false }
@@ -248,7 +276,7 @@ function renderList(){
     }
     for (const [label,fn] of [['编辑',()=>edit(row)],['删除', async ()=>{
       if (!confirm(`删除 #${id} ${row.name ?? row.title}？`)) return
-      await api(`admin/del${kind}?${new URLSearchParams({id})}`,{method:'DELETE'}); await load()
+      await api(`admin/records/${kind}/${id}`,{method:'DELETE'}); await load()
     }]]) {
       const button = document.createElement('button'); button.textContent = label
       button.onclick = guarded(fn); li.append(button)
@@ -258,16 +286,9 @@ function renderList(){
       button.onclick=()=>{assets.op.value='docx';assets.target.value=id;assetControls();assets.file.click()}
       li.append(button)
     }
-    if (['teacher','student','award'].includes(kind) && row.md) {
-      const button=document.createElement('button');button.textContent='编辑正文'
-      button.onclick=guarded(async()=>{
-        const path=String(row.md).replace(/^https?:\/\/icit\.bjtu\.edu\.cn\/backend\/public\/|^\/?backend\/public\/|^\/?public\//,'')
-        if (!/^md\/[^?#\\]+\.md$/i.test(path) || path.split('/').includes('..')) throw Error('此记录没有可编辑的 Markdown 文档')
-        const value=await (await api('public/'+path)).text()
-        if (assets.content.value && !confirm('在编辑框中打开此正文？未保存的编辑将被替换。')) return
-        assets.op.value='markdown';assets.target.value=path;assets.content.value=value;assetControls();assets.content.focus()
-      })
-      li.append(button)
+    if (['teacher','student','award','news'].includes(kind)) {
+      const button=document.createElement('button');button.textContent='编辑网页正文'
+      button.onclick=guarded(async()=>{if(!discard())return;dirty=false;await openBody(kind+'/'+id);$('#bodyCanvas').focus()});li.append(button)
     }
     $('#list').append(li)
   }
@@ -312,13 +333,13 @@ $('#record').onsubmit = guarded(async e => {
   if(kind==='news'&&data.time)data.time=new Date(data.time).toISOString()
   const button=e.target.querySelector('button');if(button.disabled)return;button.disabled=true
   try{
-    await api(editingId ? `admin/edit${kind}` : `add${kind === 'gradua' ? 'graduas' : kind}`,json(data))
+    await api(`admin/records/${kind}${editingId ? '/'+editingId : ''}`,{...json(data),method:editingId?'PUT':'POST'})
     dirty=false;await load();msg('记录已保存')
   }finally{button.disabled=false}
 })
 $('#assets').onsubmit = guarded(async e => {
   const f = new FormData(e.target), op = f.get('op'), target = f.get('target').trim()
-  const paths = {list:'index/getimg',upload:'index/upimg',delete:'index/delimg',mkdir:'mkdir',avatar:'index/changeavatar',docx:'docx',markdown:'profile/edit'}
+  const paths = {list:'media/images',upload:'media/images',delete:'media/images',mkdir:'media/folders',avatar:'media/avatar',docx:'imports/document',markdown:'imports/text'}
   let path = 'admin/'+paths[op], options = {}
   if (op !== 'list' && !confirm(`确认对 ${target} 执行此操作？`)) return
   if (['upload','avatar','docx'].includes(op)) {
@@ -331,7 +352,7 @@ $('#assets').onsubmit = guarded(async e => {
         try {
           if (!file.size || file.size>limit) throw Error(`文件为空或超过 ${limit/1048576} MiB`)
           const body = new FormData();body.set('file',file);body.set(({upload:'folder',avatar:'img',docx:'id'})[op],target)
-          const response = await api(path,{method:'POST',body});results.push(`${file.name}：${await response.text()}`)
+          const response = await api(path,{method:op==='avatar'?'PUT':'POST',body});results.push(`${file.name}：${await response.text()}`)
         } catch(err) {results.push(`${file.name}：失败，${err.message}`)}
         $('#assetResult').textContent = results.join('\n')
         if ($('main').hidden) break
