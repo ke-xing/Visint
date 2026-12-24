@@ -16,10 +16,10 @@ onMounted(async () => {
 <template>
   <UContainer class="flex-col">
     <UCard v-for="item in news" class="m-4">
-      <div class="flex items-center justify-center">
+      <div class="news-row flex items-center justify-center">
         <div>
           <NuxtLink :to="{ path: '/article', query: { id: item.id } }">
-            <img
+            <img loading="lazy" decoding="async"
               v-if="item.imgs?.length" :src="item.imgs[0]"
               class="w-100 h-100 p-8 object-contain hover:opacity-75 transition duration-300" />
           </NuxtLink>

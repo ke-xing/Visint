@@ -42,7 +42,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex">
+  <div class="section-layout flex">
     <div class="w-1/3 h-72 flex justify-start">
       <AppSider :data="data" class="w-full"></AppSider>
     </div>
@@ -55,7 +55,7 @@ onMounted(async () => {
           class=" w-52 h-72 justify-center items-center"
         >
           <div class="text-center text-lg">
-            <img
+            <img loading="lazy" decoding="async"
               :src="image.img || image.img_url"
               class=" p-3 object-cover w-52 h-72" />
             {{ image.name }}
@@ -70,7 +70,7 @@ onMounted(async () => {
           class=" w-52 h-72 justify-center items-center"
         >
           <div class="text-center text-lg">
-            <img
+            <img loading="lazy" decoding="async"
               :src="image.img || image.img_url"
               class="p-3 object-cover w-52 h-72" />
             {{ image.name }}
@@ -85,7 +85,7 @@ onMounted(async () => {
           class=" w-52 h-72 justify-center items-center"
         >
           <div class="text-center text-lg">
-            <img
+            <img loading="lazy" decoding="async"
               :src="image.img || image.img_url"
               class="p-3 object-cover w-52 h-72" />
             {{ image.name }}

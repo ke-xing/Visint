@@ -1,6 +1,13 @@
 <script setup>
 defineProps({ src: String })
 const failed = ref(false)
+const VueOfficeDocx = defineAsyncComponent(async () => {
+  const [module] = await Promise.all([
+    import('@vue-office/docx/lib/v3/vue-office-docx.mjs'),
+    import('@vue-office/docx/lib/v3/index.css')
+  ])
+  return module.default
+})
 </script>
 <template>
   <ClientOnly>

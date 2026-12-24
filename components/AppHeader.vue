@@ -108,10 +108,13 @@ const links = [{
     </div>
 
 
+    <nav aria-label="主导航" class="compact-nav bg-bjtu_blue text-white">
+        <NuxtLink v-for="link in links" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
+    </nav>
     <UHorizontalNavigation :links="links"
-        class="flex justify-between w-full border-b bg-bjtu_blue h-full border-gray-200 dark:border-gray-800">
+        class="desktop-nav flex justify-between w-full border-b bg-bjtu_blue h-full border-gray-200 dark:border-gray-800">
         <template #default="{ link }">
-            <span class=" flex-1 w-64 flex items-center justify-center text-center text-2xl group-hover:text-bjtu_blue relative
+            <span class=" flex-1 flex items-center justify-center text-center text-2xl group-hover:text-bjtu_blue relative
             text-white">
                 <div v-if="!link.items">
                     {{ link.label }}
@@ -121,7 +124,7 @@ const links = [{
                         {{ link.label }}
                         <template #item="{item}">
                             <div>
-                                <NuxtLink :to="link.to">
+                                <NuxtLink :to="item.to">
                                     {{ item.label }}
                                 </NuxtLink>
                             </div>

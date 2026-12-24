@@ -34,11 +34,7 @@ const jsondata = await api.get('students');
 let t_data = jsondata;
 
 onMounted(async () => {
-  for (const element of t_data) {
-    const response = await api.text(element.md);
-    const text = response;
-    element.profile = md.render(text);
-  }
+  await api.profiles(t_data, md);
   t_data.sort((a,b) => a.grade-b.grade).forEach((student) => {
     if (student.category === "phd") {
       phd.value.push(student);
@@ -52,7 +48,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex">
+  <div class="section-layout flex">
     <div class="w-1/3 h-72 flex justify-start">
       <AppSider :data="data" class="w-full h-64"></AppSider>
     </div>

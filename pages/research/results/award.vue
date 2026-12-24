@@ -78,19 +78,14 @@ const awards = ref([]);
 let t_data = jsondata;
 
 onMounted(async () => {
-  for (const element of t_data) {
-
-      const response = await api.text(element.md);
-      const text = response;
-      element.profile = md.render(text);
-  }
+  await api.profiles(t_data, md);
 
   awards.value = t_data.sort((a,b) => a.rank - b.rank);
 });
 </script>
 
 <template>
-  <div class="flex">
+  <div class="section-layout flex">
     <div class="w-1/3 h-72 flex justify-start">
       <AppSider :data="data" class="w-full"></AppSider>
     </div>

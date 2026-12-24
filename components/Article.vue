@@ -34,7 +34,7 @@ onMounted(async () => {
 
       <template #footer>
         <div class="flex-col justify-center items-center">
-          <img v-for="item in items" :src="item" class="m-4 w-full" />
+          <img loading="lazy" decoding="async" v-for="item in items" :src="item" class="m-4 w-full" />
         </div>
       </template>
     </UCard>

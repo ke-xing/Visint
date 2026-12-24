@@ -91,14 +91,14 @@ const [imgs1, imgs2, imgs3] = await Promise.all([1,2,3].map(n => api.get(`cultiv
 </script>
 
 <template>
-  <div class="flex">
+  <div class="section-layout flex">
     <div class="w-1/3 h-72 flex justify-start">
       <AppSider :data="data" class="w-full"></AppSider>
     </div>
     <div class="flex-col m-8 w-full">
       <div v-html="s1" class="break-all w-full markdown-body"></div>
-      <div class="flex">
-        <img v-for="img in imgs1" :src="img.url" class="m-8 h-full w-full" />
+      <div class="gallery-row">
+        <img loading="lazy" decoding="async" v-for="img in imgs1" :src="img.url" class="m-8 h-full w-full" />
       </div>
 
       <div v-html="s2" class="break-all w-full markdown-body"></div>
@@ -110,7 +110,7 @@ const [imgs1, imgs2, imgs3] = await Promise.all([1,2,3].map(n => api.get(`cultiv
             class="w-full h-full justify-center items-center"
           >
             <div class="text-center text-lg">
-              <img
+              <img loading="lazy" decoding="async"
                 :src="image.url"
                 class="p-3 object-contain w-full h-full" />
               {{ image.des }}
@@ -121,7 +121,7 @@ const [imgs1, imgs2, imgs3] = await Promise.all([1,2,3].map(n => api.get(`cultiv
 
       <div class="flex m-8">
         <div v-for="item in imgs3" :key="item.url" class="text-center text-lg">
-          <img
+          <img loading="lazy" decoding="async"
             :src="item.url"
             class="p-3 object-contain w-full h-full" />
           {{ item.des }}

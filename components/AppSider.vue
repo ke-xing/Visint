@@ -3,7 +3,13 @@ defineProps(["data"]);
 </script>
 
 <template>
-  <div class="flex flex-col h-full w-full border-bjtu_blue">
+  <div class="section-nav flex flex-col h-full w-full border-bjtu_blue">
+    <nav class="compact-sections" :aria-label="data.name">
+      <template v-for="link in data.links" :key="link.to">
+        <NuxtLink :to="link.to">{{ link.label }}</NuxtLink>
+        <NuxtLink v-for="entry in (link.items || []).filter(e => e.item?.to && e.item.to !== link.to)" :key="entry.item.to" :to="entry.item.to">{{ entry.item.label }}</NuxtLink>
+      </template>
+    </nav>
     <div class="flex bg-bjtu_blue text-3xl text-white w-full h-32 items-center ">
       &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{ data.name }}
     </div>

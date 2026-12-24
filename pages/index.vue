@@ -6,8 +6,7 @@ const carouselRef = ref();
 
 
 
-const jsondata = await api.get('index');
-const res = await api.get('news');
+const [jsondata, res] = await Promise.all([api.get('index'), api.get('news')]);
 
 const news1 = ref([]);
 const news2 = ref([]);
@@ -38,7 +37,7 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="w-full h-2/3">
+    <div class="hero w-full">
       <UCarousel
         ref="carouselRef"
         v-slot="{ item }"
@@ -47,13 +46,13 @@ onMounted(() => {
         indicators
       >
         <NuxtLink class="w-full" :to="{path: '/article', query: {id: item.split('/').pop().split('.')[0]}}"><img
-          :src="item"
+          :src="item" :fetchpriority="item === items[0] ? 'high' : 'auto'" :loading="item === items[0] ? 'eager' : 'lazy'" alt=""
           class="w-full h-full object-cover"
           draggable="true" /></NuxtLink>
       </UCarousel>
     </div>
 
-    <div class="flex justify-between h-full w-full">
+    <div class="home-news flex justify-between h-full w-full">
       <div
         class="flex items-center justify-center p-4 text-4xl"
         style="writing-mode: vertical-lr; width: 10%"

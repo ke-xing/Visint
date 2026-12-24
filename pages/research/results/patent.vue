@@ -86,7 +86,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex">
+  <div class="section-layout flex">
     <div class="w-1/3 h-72 flex justify-start">
       <AppSider :data="data" class="w-full"></AppSider>
     </div>

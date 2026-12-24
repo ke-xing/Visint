@@ -5,10 +5,10 @@ defineProps(['info'])
 
 <template>
     <UCard>
-        <div class="flex items-center justify-center m-4">
+        <div class="profile-row flex items-center justify-center m-4">
             <div class="w-52 h-52 m-4">
                 <NuxtLink :to="info.link">
-                    <img :src="info.img" alt="man"
+                    <img loading="lazy" decoding="async" :src="info.img" :alt="info.name"
                         class="w-full h-full object-contain hover:opacity-75 transition duration-300" />
                 </NuxtLink>
             </div>

@@ -86,7 +86,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex">
+  <div class="section-layout flex">
     <div class="w-1/3 h-72 flex justify-start">
       <AppSider :data="data" class="w-full"></AppSider>
     </div>
@@ -96,7 +96,7 @@ onMounted(async () => {
         v-html="directions"
         class="break-all w-full markdown-body"
       ></div>
-      <img :src="`${apiBase}/public/img/directions/0.png`" />
+      <img loading="lazy" decoding="async" :src="`${apiBase}/public/img/directions/0.png`" />
     </div>
   </div>
 </template>

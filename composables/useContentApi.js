@@ -8,6 +8,16 @@ export function useContentApi() {
     return `${base}/public/${path}`
   }
   return {
+    async profiles(rows, renderer) {
+      let next = 0
+      await Promise.all(Array.from({length: Math.min(rows.length, 5)}, async () => {
+        while (next < rows.length) {
+          const row = rows[next++]
+          try {row.profile = renderer.render(await $fetch(documentPath(row.md), {responseType:'text',retry:0,timeout:12000}))}
+          catch {row.profile = renderer.render(row.name || '')}
+        }
+      }))
+    },
     get: endpoint => $fetch(`${base}/${endpoint}`, {retry:0,timeout:12000}),
     text: path => $fetch(documentPath(path), {responseType:'text',retry:0,timeout:12000})
   }

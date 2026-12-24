@@ -18,7 +18,7 @@ name:'资源共享'
 </script>
 
 <template>
-    <div class="flex">
+    <div class="section-layout flex">
         <div class="w-1/3 h-64 flex justify-start">
             <AppSider :data="data" class="w-full"></AppSider>
         </div>

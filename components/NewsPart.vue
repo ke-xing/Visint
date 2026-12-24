@@ -20,7 +20,7 @@ console.log(data.news)
     </div>
     <div style="width: 25%" class="p-4 border-l border-blue flex-col">
       <NuxtLink>
-        <img />
+        <img loading="lazy" decoding="async" />
       </NuxtLink>
       <NuxtLink>
         <div></div>
@@ -28,7 +28,7 @@ console.log(data.news)
     </div>
     <div style="width: 25%" class="p-4 border-l border-blue flex-col">
       <NuxtLink>
-        <img />
+        <img loading="lazy" decoding="async" />
       </NuxtLink>
       <NuxtLink>
         <div></div>
