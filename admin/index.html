@@ -4,8 +4,11 @@
 <style>
 body{font:16px/1.6 system-ui;margin:2rem auto;padding:0 1rem;max-width:72rem;color:#203047} input,select,textarea,button{font:inherit;padding:.35rem;margin:.25rem}label{display:block}textarea{width:min(36rem,85%)}section{border-top:1px solid #ccd5df;margin-top:1rem}button{cursor:pointer}#message{white-space:pre-wrap} [hidden]{display:none!important}
 </style>
+<style>
+summary{cursor:pointer;padding:.4rem 0}details[open]{padding-bottom:1rem}details dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem 1rem}details dt{font-weight:600}details dd{margin:0;overflow-wrap:anywhere}details pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
 <h1>ICIT 内容管理</h1>
-<p id="previewNotice" hidden>只读预览 · 可直接浏览现有数据。 <button id="requestLogin" type="button">登录后编辑</button></p>
+<p id="previewNotice" hidden>内容预览 · 无需登录。选择栏目，点击记录即可查看详情。</p>
 <form id="login"><label>账号 <input name="username" autocomplete="username" required></label>
 <label>密码 <input name="password" type="password" autocomplete="current-password" required></label><button>登录</button></form>
 <p id="message" role="status" aria-live="polite"></p>

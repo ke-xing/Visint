@@ -1,7 +1,7 @@
 // Rewritten against the recovered Go handlers. Serve on the backend's HTTPS origin.
 const $ = selector => document.querySelector(selector)
 // Only preview deployments insert this meta tag. No privileged session is issued.
-let browsing = !!document.querySelector('meta[name="visint-preview"][content="readonly"]')
+const browsing = !!document.querySelector('meta[name="visint-preview"][content="readonly"]')
 const types = {
   teacher: ['教师', 'teachers', 'name link rank', 'content img md'],
   student: ['学生', 'students', 'name category grade', 'content img md'],
@@ -55,6 +55,49 @@ const pages = {
   'cultivate/competition':['学科竞赛','composition'],'resource/code':['代码集','placeholder'],'resource/data':['数据集','placeholder']
 }
 for (const [path,[label]] of Object.entries(pages)) $('#page').add(new Option(label,path))
+function publicAsset(value) {
+  if(typeof value!=='string' || !value) return null
+  try {
+    const url=new URL(value.replace(/^(?:\.\/)?(?:public\/)?(img|md)\//,'/backend/public/$1/'),location.origin)
+    if(url.origin!==location.origin && url.origin!=='https://icit.bjtu.edu.cn') return null
+    return url.pathname.startsWith('/backend/public/') ? url.pathname : null
+  }catch{return null}
+}
+function showImages(parent, items) {
+  for(const item of items || []) {
+    const url=publicAsset(item?.url || item); if(!url) continue
+    const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener'
+    const img=document.createElement('img');img.src=url;img.alt=item.des || '查看原图';img.loading='lazy'
+    img.style.cssText='width:10rem;height:7rem;object-fit:contain;vertical-align:middle;margin:.4rem'
+    link.append(img);parent.append(link)
+  }
+}
+function recordPreview(row,kind) {
+  const detail=document.createElement('details'),summary=document.createElement('summary')
+  summary.textContent=`#${row.ID ?? row.id} ${row.name ?? row.title}`;detail.append(summary)
+  detail.addEventListener('toggle',()=>{
+    if(!detail.open || detail.children.length>1)return
+    const fields=document.createElement('dl');detail.append(fields)
+    for(const [key,value] of Object.entries(row)){
+      if(!['string','number'].includes(typeof value) || value==='')continue
+      const term=document.createElement('dt'),desc=document.createElement('dd')
+      term.textContent=({...labels,ID:'编号',id:'编号',views:'阅读次数',profile:'简介',CreatedAt:'创建时间',UpdatedAt:'更新时间'})[key] || key
+      desc.textContent=String(value);fields.append(term,desc)
+    }
+    showImages(detail,[row.img,...(row.imgs || [])])
+    const doc=publicAsset(row.md)
+    if(doc){
+      const link=document.createElement('a');link.href=doc;link.textContent='打开原始文档';link.target='_blank';link.rel='noopener';detail.append(link)
+      if(/\.md$/i.test(doc)){
+        const text=document.createElement('pre');detail.append(text)
+        fetch(doc).then(r=>{if(!r.ok)throw Error();return r.text()}).then(v=>text.textContent=v).catch(()=>text.textContent='未能读取正文')
+      }else if(kind==='news' && /\.(docx|pdf)$/i.test(doc)){
+        const read=document.createElement('a');read.href=`/article?id=${encodeURIComponent(row.id ?? row.ID)}`;read.target='_blank';read.rel='noopener';read.textContent='　在线阅读';detail.append(read)
+      }
+    }
+  })
+  return detail
+}
 async function openPage() {
   let path = location.pathname.replace(/^\/myhome\/?/,'')
   if (!Object.hasOwn(pages,path)) path = 'home'
@@ -75,7 +118,16 @@ async function openPage() {
     if($('#page').value!==path) return
     const result=$('#assetResult');result.parentElement.hidden=false;$('#assets').hidden=true
     result.style.whiteSpace='pre-wrap';result.style.overflowWrap='anywhere'
-    result.textContent=typeof value==='string'?value:(value.img_urls || value).map(v=>v.url || v).join('\n')
+    result.textContent=typeof value==='string'?value:''
+    if(value && typeof value!=='string')showImages(result,value.img_urls || value)
+    const extras={profile:['profile'],'cultivate/team':['team'],'research/support':['public/md/situations/0.md','public/md/situations/1.md','cultivate/situations/imgs2','cultivate/situations/imgs3'],'research/direction':['image']}
+    for(const source of extras[path] || []){
+      if($('#page').value!==path)return
+      if(source==='image'){showImages(result,['/backend/public/img/directions/0.png']);continue}
+      const reply=await api(source), extra=source.endsWith('.md')?await reply.text():await reply.json()
+      if($('#page').value!==path)return
+      if(typeof extra==='string')result.append('\n',extra,'\n');else showImages(result,extra?.img_urls || extra || [])
+    }
     msg(pages[path][0]);return
   }
   const form = $('#assets').elements; form.op.value = kind; form.target.value = target
@@ -91,7 +143,7 @@ async function api(path, options = {}) {
   if(browsing && ((options.method || 'GET')!=='GET' || path.startsWith('admin/'))) throw Error('只读预览不执行管理操作')
   const r = await fetch(`/backend/${path}`, { cache:'no-store', credentials:'same-origin', ...options,
     headers:{...options.headers,'X-Visint-Request':'admin'} })
-  if (r.status === 401) locked()
+  if (r.status === 401 && !browsing) locked()
   if (!r.ok) throw Error(`${r.status}：${(await r.text()).slice(0,350)}`)
   return r
 }
@@ -128,7 +180,7 @@ async function load() {
     const id = row.ID ?? row.id
     const li = document.createElement('li')
     li.append(`#${id} ${row.name ?? row.title} `)
-    if(browsing) {$('#list').append(li);continue}
+    if(browsing) {li.replaceChildren(recordPreview(row,kind));$('#list').append(li);continue}
     for (const [label,fn] of [['编辑',()=>edit(row)],['删除', async ()=>{
       if (!confirm(`删除 #${id} ${row.name ?? row.title}？`)) return
       await api(`admin/del${kind}?${new URLSearchParams({id})}`,{method:'DELETE'}); await load()
@@ -204,9 +256,6 @@ $('#assets').onsubmit = guarded(async e => {
   }
   $('#assetResult').textContent = await (await api(path,options)).text(); msg('操作已完成')
 })
-$('#requestLogin').onclick=()=>{
-  browsing=false;$('#previewNotice').hidden=true;$('#assets').hidden=false;locked();msg('请登录后编辑')
-}
 if(browsing){
   $('#login').hidden=true;$('#previewNotice').hidden=false;$('main').hidden=false
   openPage().catch(err=>msg(err.message))
