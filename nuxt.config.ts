@@ -2,7 +2,7 @@
 export default defineNuxtConfig({
   app:{
       head: {
-        title:'visint',
+        title:'智能技术创新研究中心(ICIT)',
   },
 
   
@@ -15,7 +15,8 @@ export default defineNuxtConfig({
     '@nuxtjs/tailwindcss',
 
   ],
-  ssr:true,
+  ssr:false,
+  runtimeConfig: { public: { apiBase: '/backend' } },
   css: [
     '~/assets/css/tailwind.css', // 如果你有自定义的 Tailwind CSS 文件
     'github-markdown-css'

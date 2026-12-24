@@ -1,22 +1,25 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const items = ref([]);
 
 const carouselRef = ref();
 
 import axios from "axios";
 
-const jsondata = await axios.get("http://59.64.5.189:3001/index");
-const res = await axios.get("http://59.64.5.189:3001/news");
+const jsondata = await axios.get(`${apiBase}/index`);
+const res = await axios.get(`${apiBase}/news`);
 
 const news1 = ref([]);
 const news2 = ref([]);
 const news3 = ref([]);
 let news = [];
 
+let timer;
+onUnmounted(() => clearInterval(timer));
 onMounted(() => {
-  items.value = jsondata.data.img_urls;
+  items.value = jsondata.data.img_urls || [];
 
-  setInterval(() => {
+  timer = setInterval(() => {
     if (!carouselRef.value) return;
 
     if (carouselRef.value.page === carouselRef.value.pages) {
@@ -26,10 +29,10 @@ onMounted(() => {
     carouselRef.value.next();
   }, 3000);
   news = res.data;
-  news.reverse();
+  news.sort((a,b) => Date.parse(b.time) - Date.parse(a.time));
   news1.value = news.slice(0, 1);
   news2.value = news.slice(1, 2);
-  news3.value = news.slice(2, 8);
+  news3.value = news.slice(2, 10);
 });
 </script>
 
@@ -43,11 +46,10 @@ onMounted(() => {
         :ui="{ item: 'basis-full' }"
         indicators
       >
-        <NuxtImg
+        <NuxtLink class="w-full" :to="{path: '/article', query: {id: item.split('/').pop().split('.')[0]}}"><img
           :src="item"
           class="w-full h-full object-cover"
-          draggable="true"
-        ></NuxtImg>
+          draggable="true" /></NuxtLink>
       </UCarousel>
     </div>
 
@@ -69,10 +71,9 @@ onMounted(() => {
             >{{ n.title }}</NuxtLink
           >
           <NuxtLink :to="{ path: '/article', query: { id: n.id } }">
-            <NuxtImg
-              :src="n.imgs[0]"
-              class="w-60 h-48 object-contain hover:opacity-75 transition duration-300"
-            ></NuxtImg>
+            <img
+              v-if="n.imgs?.length" :src="n.imgs[0]"
+              class="w-60 h-48 object-contain hover:opacity-75 transition duration-300" />
           </NuxtLink>
         </div>
       </div>
@@ -87,10 +88,9 @@ onMounted(() => {
             >{{ n.title }}</NuxtLink
           >
           <NuxtLink :to="{ path: '/article', query: { id: n.id } }">
-            <NuxtImg
-              :src="n.imgs[0]"
-              class="w-52 h-52 object-cover hover:opacity-75 transition duration-300 m-2"
-            ></NuxtImg>
+            <img
+              v-if="n.imgs?.length" :src="n.imgs[0]"
+              class="w-52 h-52 object-cover hover:opacity-75 transition duration-300 m-2" />
           </NuxtLink>
         </div>
       </div>

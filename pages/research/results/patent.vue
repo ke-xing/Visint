@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -77,7 +78,7 @@ const patents = ref("");
 
 onMounted(async () => {
   const response2 = await fetch(
-    "http://59.64.5.189:3001/public/md/results/patents.md"
+    `${apiBase}/public/md/results/patents.md`
   );
 
   const text2 = await response2.text();

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ICIT 内容管理</title>
+<style>
+body{font:16px/1.6 system-ui;margin:2rem auto;padding:0 1rem;max-width:72rem;color:#203047} input,select,textarea,button{font:inherit;padding:.35rem;margin:.25rem}label{display:block}textarea{width:min(36rem,85%)}section{border-top:1px solid #ccd5df;margin-top:1rem}button{cursor:pointer}#message{white-space:pre-wrap} [hidden]{display:none!important}
+</style>
+<h1>ICIT 内容管理</h1>
+<form id="login"><label>账号 <input name="username" autocomplete="username" required></label>
+<label>密码 <input name="password" type="password" autocomplete="current-password" required></label><button>登录</button></form>
+<p id="message" role="status" aria-live="polite"></p>
+<main hidden>
+  <label>管理页面 <select id="page"></select></label>
+  <label>内容类型 <select id="type"></select></label>
+  <button id="refresh">刷新列表</button><button id="create">新增记录</button>
+  <ul id="list"></ul>
+  <section id="editor" hidden><h2 id="heading"></h2><form id="record"><div id="fields"></div><button>保存记录</button></form></section>
+  <section><h2>资源管理</h2>
+    <form id="assets"><label>操作 <select name="op">
+      <option value="list">列出目录图片</option><option value="upload">上传图片</option><option value="delete">删除图片</option>
+      <option value="mkdir">新建目录</option><option value="avatar">替换头像</option><option value="docx">上传新闻 DOCX</option><option value="markdown">保存 Markdown</option>
+    </select></label>
+    <label>目录 / 目标文件路径 / 新闻编号 <input name="target" required></label>
+    <label>删除图片的文件名 <input name="filename"></label>
+    <label>上传文件 <input type="file" name="file"></label><label>Markdown 正文 <textarea name="content"></textarea></label>
+    <button>执行</button></form><pre id="assetResult"></pre>
+  </section>
+</main><script type="module" src="/myhome/admin.js"></script></html>

@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -28,7 +29,7 @@ const under = ref([]);
 const master = ref([]);
 const phd = ref([]);
 
-const jsondata = await axios.get("http://59.64.5.189:3001/students");
+const jsondata = await axios.get(`${apiBase}/students`);
 
 let t_data = jsondata.data;
 
@@ -38,7 +39,7 @@ onMounted(async () => {
     const text = response.data;
     element.profile = md.render(text);
   }
-  t_data.forEach((student) => {
+  t_data.sort((a,b) => a.grade-b.grade).forEach((student) => {
     if (student.category === "phd") {
       phd.value.push(student);
     } else if (student.category === "master") {

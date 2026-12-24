@@ -5,7 +5,17 @@
 .nitro
 .cache
 dist
-public
+/public/*
+!/public/favicon.ico
+!/public/header/
+backend/public/
+backend/tmp/
+.admin-credentials.json
+.admin-session-secret
+*.pem
+*.key
+*.sql
+*.bundle
 # Node dependencies
 node_modules
 .output.zip

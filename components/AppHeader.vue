@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 
 
 const links = [{
@@ -97,26 +98,12 @@ const links = [{
         to:'/about'
     }]
 
-// import axios from 'axios'
-
-// const img1=ref()
-// const img2=ref()
-
-// const jsondata =await axios.get("http://59.64.5.189:3001/appheader")
-
-// onMounted(async ()=>{
-//     img1.value =  jsondata.data.img_urls[0]
-//     img2.value= jsondata.data.img_urls[2]
-// })
-
-
-
 </script>
 
 <template>
     <div class="flex space-x-5 items-center">
         <NuxtLink to="/" class="m-3 max-w-full h-auto object-contain">
-            <NuxtImg src="http://59.64.5.189:3001/public/img/header/bjtu.png" alt="logo"></NuxtImg>
+            <img :src="`${apiBase}/public/img/header/bjtu.png`" alt="logo" />
         </NuxtLink>
     </div>
 

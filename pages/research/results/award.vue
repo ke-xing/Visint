@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -72,24 +73,19 @@ import markdownIt from "markdown-it";
 import { onMounted } from "vue";
 
 const md = markdownIt({ html: true });
-const jsondata = await axios.get("http://59.64.5.189:3001/awards");
+const jsondata = await axios.get(`${apiBase}/awards`);
 const awards = ref([]);
 let t_data = jsondata.data;
 
 onMounted(async () => {
   for (const element of t_data) {
-    if (element.category === "award1") {
+
       const response = await fetch(element.md);
       const text = await response.text();
       element.profile = md.render(text);
-    }
   }
 
-  t_data.forEach((award) => {
-    if (award.category === "award1") {
-      awards.value.push(award);
-    }
-  });
+  awards.value = t_data.sort((a,b) => a.rank - b.rank);
 });
 </script>
 

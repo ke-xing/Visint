@@ -8,9 +8,8 @@ defineProps(['info'])
         <div class="flex items-center justify-center m-4">
             <div class="w-64 h-64 m-4">
                 <NuxtLink :to="info.link">
-                    <NuxtImg :src="info.img" alt="man"
-                        class="w-full h-full object-cover hover:opacity-75 transition duration-300">
-                    </NuxtImg>
+                    <img :src="info.img" alt="man"
+                        class="w-full h-full object-cover hover:opacity-75 transition duration-300" />
                 </NuxtLink>
             </div>
             <div class="w-full m-4">

@@ -1,45 +1,24 @@
 <script setup>
-import { useRoute } from "vue-router";
-import { onMounted } from "vue";
-import axios from "axios";
-import markdownIt from "markdown-it";
-
-const route = useRoute();
-const news_id = route.query.id;
-
-const tmd = ref();
-const imgs = ref([]);
-
-const md = markdownIt();
-
-const res = await axios.get("http://59.64.5.189:3001/getnewsbyid", {
-  params: { news_id: news_id },
-});
-
-onMounted(async () => {
-  const r = res.data;
-
-  const response = await axios.get(r.md);
-  const text = response.data;
-  const markdownContent = md.render(text);
-  tmd.value = markdownContent;
-  imgs.value = r.imgs;
-});
+const route = useRoute()
+const config = useRuntimeConfig()
+const { data: article, error } = await useFetch(`${config.public.apiBase}/getnewsbyid`, {
+  query: { news_id: computed(() => route.query.id) }
+})
+const documentUrl = computed(() => {
+  const value = article.value?.md
+  if (!value) return ''
+  const path = value.replace(/^https?:\/\/icit\.bjtu\.edu\.cn\/backend\/public\/|^\/?backend\/public\/|^\/?public\//, '')
+  return /^md\/[^?#]+\.docx$/i.test(path) && !path.split('/').includes('..')
+    ? `${config.public.apiBase}/public/${path}` : ''
+})
 </script>
-
 <template>
-  <div class="min-h-screen flex justify-center items-center">
-    <UContainer class="m-4">
-      <div class="flex flex-col  justify-center items-center m-4">
-        <article
-          v-html="tmd"
-          class="break-all w-full markdown-body"
-          style="font-size: larger"
-        ></article>
-        <div class="flex-col justify-center items-center">
-          <NuxtImg v-for="img in imgs" :src="img" class="m-16"></NuxtImg>
-        </div>
-      </div>
-    </UContainer>
-  </div>
+  <UContainer class="my-8">
+    <p v-if="error" role="alert">新闻加载失败。</p>
+    <template v-else-if="article">
+      <h1 class="text-2xl">{{ article.title }}</h1>
+      <p class="my-4">发布时间：{{ article.time }}，访问量：{{ article.views }}</p>
+      <NewsDocument :key="documentUrl" :src="documentUrl" />
+    </template>
+  </UContainer>
 </template>

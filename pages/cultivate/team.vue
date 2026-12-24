@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -27,7 +28,7 @@ const data = {
 
 import axios from "axios";
 
-const jsondata = await axios.get("http://59.64.5.189:3001/team");
+const jsondata = await axios.get(`${apiBase}/team`);
 const imgs = ref([]);
 
 import markdownIt from "markdown-it";
@@ -38,7 +39,7 @@ const team = ref("");
 
 onMounted(async () => {
   imgs.value = jsondata.data;
-  const response1 = await fetch("http://59.64.5.189:3001/public/md/team.md");
+  const response1 = await fetch(`${apiBase}/public/md/team.md`);
 
   const text1 = await response1.text();
 
@@ -65,12 +66,10 @@ onMounted(async () => {
           class="justify-center items-center aspect-w-16 aspect-h-9"
         >
           <div class="text-center p-2">
-            <NuxtImg
+            <img
               :src="img.url"
               :alt="img.des"
-              class="p-2 object-cover w-full h-full"
-            ></NuxtImg
-            >{{ img.des }}
+              class="p-2 object-cover w-full h-full" />{{ img.des }}
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -77,10 +78,10 @@ const s2 = ref("");
 
 onMounted(async () => {
   const response1 = await fetch(
-    "http://59.64.5.189:3001/public/md/situations/0.md"
+    `${apiBase}/public/md/situations/0.md`
   );
   const response2 = await fetch(
-    "http://59.64.5.189:3001/public/md/situations/1.md"
+    `${apiBase}/public/md/situations/1.md`
   );
 
   const text1 = await response1.text();
@@ -90,42 +91,7 @@ onMounted(async () => {
   s2.value = md.render(text2);
 });
 
-const imgs1 = [
-  "http://59.64.5.189:3001/public/img/situations/a1.png",
-  "http://59.64.5.189:3001/public/img/situations/a2.png",
-];
-
-const imgs2 = [
-  {
-    name: "学生工作区",
-    img_url: "http://59.64.5.189:3001/public/img/situations/a3.png",
-  },
-  {
-    name: "会议室",
-    img_url: "http://59.64.5.189:3001/public/img/situations/a4.png",
-  },
-  {
-    name: "学术交流区",
-    img_url: "http://59.64.5.189:3001/public/img/situations/a5.png",
-  },
-  {
-    name: "机器视觉运动平台",
-    img_url: "http://59.64.5.189:3001/public/img/situations/a6.png",
-  },
-  {
-    name: "巡检实验平台",
-    img_url: "http://59.64.5.189:3001/public/img/situations/a7.png",
-  },
-  {
-    name: "平行驾驶演示系统",
-    img_url: "http://59.64.5.189:3001/public/img/situations/a8.png",
-  },
-];
-
-const imgs3 = {
-  name: "荣誉墙",
-  img_url: "http://59.64.5.189:3001/public/img/situations/a9.png",
-};
+const [imgs1, imgs2, imgs3] = await Promise.all([1,2,3].map(n => $fetch(`${apiBase}/cultivate/situations/imgs${n}`)))
 </script>
 
 <template>
@@ -136,7 +102,7 @@ const imgs3 = {
     <div class="flex-col m-8 w-full">
       <div v-html="s1" class="break-all w-full markdown-body"></div>
       <div class="flex">
-        <NuxtImg v-for="img in imgs1" :src="img" class="m-8 h-full w-full" ></NuxtImg>
+        <img v-for="img in imgs1" :src="img.url" class="m-8 h-full w-full" />
       </div>
 
       <div v-html="s2" class="break-all w-full markdown-body"></div>
@@ -148,23 +114,21 @@ const imgs3 = {
             class="w-full h-full justify-center items-center"
           >
             <div class="text-center text-lg">
-              <NuxtImg
-                :src="image.img_url"
-                class="p-3 object-contain w-full h-full"
-              ></NuxtImg>
-              {{ image.name }}
+              <img
+                :src="image.url"
+                class="p-3 object-contain w-full h-full" />
+              {{ image.des }}
             </div>
           </div>
         </div>
       </div>
 
       <div class="flex m-8">
-        <div class="text-center text-lg">
-          <NuxtImg
-            :src="imgs3.img_url"
-            class="p-3 object-contain w-full h-full"
-          ></NuxtImg>
-          {{ imgs3.name }}
+        <div v-for="item in imgs3" :key="item.url" class="text-center text-lg">
+          <img
+            :src="item.url"
+            class="p-3 object-contain w-full h-full" />
+          {{ item.des }}
         </div>
       </div>
     </div>

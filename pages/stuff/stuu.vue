@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -23,7 +24,7 @@ const phd = ref([]);
 
 import axios from "axios";
 
-const jsondata = await axios.get("http://59.64.5.189:3001/students");
+const jsondata = await axios.get(`${apiBase}/students`);
 
 let t_data = jsondata.data;
 
@@ -54,10 +55,9 @@ onMounted(async () => {
           class=" w-52 h-72 justify-center items-center"
         >
           <div class="text-center text-lg">
-            <NuxtImg
-              :src="image.img_url"
-              class=" p-3 object-cover w-52 h-72"
-            ></NuxtImg>
+            <img
+              :src="image.img || image.img_url"
+              class=" p-3 object-cover w-52 h-72" />
             {{ image.name }}
           </div>
         </div>
@@ -70,10 +70,9 @@ onMounted(async () => {
           class=" w-52 h-72 justify-center items-center"
         >
           <div class="text-center text-lg">
-            <NuxtImg
-              :src="image.img_url"
-              class="p-3 object-cover w-52 h-72"
-            ></NuxtImg>
+            <img
+              :src="image.img || image.img_url"
+              class="p-3 object-cover w-52 h-72" />
             {{ image.name }}
           </div>
         </div>
@@ -86,10 +85,9 @@ onMounted(async () => {
           class=" w-52 h-72 justify-center items-center"
         >
           <div class="text-center text-lg">
-            <NuxtImg
-              :src="image.img_url"
-              class="p-3 object-cover w-52 h-72"
-            ></NuxtImg>
+            <img
+              :src="image.img || image.img_url"
+              class="p-3 object-cover w-52 h-72" />
             {{ image.name }}
           </div>
         </div>

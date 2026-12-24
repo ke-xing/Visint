@@ -16,34 +16,14 @@ const data = {
   ],
   name: "研究人员",
 };
-
-import markdownIt from "markdown-it";
-import { onMounted } from "vue";
-import axios from "axios";
-
-const md = markdownIt({ html: true });
-const response = await axios.get(
-  "http://59.64.5.189:3001/public/md/graduatestudents.md"
-);
-const markdownContent = ref("");
-
-onMounted(async () => {
-  const text = response.data;
-  markdownContent.value = md.render(text);
-});
+const { data: records, error } = await useFetch(`${useRuntimeConfig().public.apiBase}/gradua`)
+const rows = computed(() => [...(records.value || [])].sort((a,b) => b.grade-a.grade))
+const columns = [{"key": "grade", "label": "年级"}, {"key": "name", "label": "姓名"}, {"key": "major", "label": "专业"}, {"key": "work", "label": "毕业去向"}]
 </script>
-
 <template>
-  <div class="flex">
-    <div class="w-1/3 h-72 flex justify-start">
-      <AppSider :data="data" class="w-full"></AppSider>
-    </div>
-    <div class="flex-col m-16 w-full">
-      <div
-        id="directions"
-        v-html="markdownContent"
-        class="break-all w-full markdown-body"
-      ></div>
-    </div>
+  <div class="flex"><aside class="w-1/3"><AppSider :data="data" /></aside>
+    <section class="m-8 w-full"><p v-if="error">数据加载失败。</p>
+      <template v-for="group in ['博士', '硕士']" :key="group"><h2 class="text-3xl my-4">历届毕业{{ group }}</h2><UTable :rows="rows.filter(row => row.category === group)" :columns="columns" /></template>
+    </section>
   </div>
 </template>

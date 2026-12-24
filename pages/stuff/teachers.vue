@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
     links: [
         {
@@ -31,7 +32,7 @@ import axios from 'axios'
 
 const md = markdownIt({ html: true })
 
-const jsondata = await axios.get("http://59.64.5.189:3001/teachers")
+const jsondata = await axios.get(`${apiBase}/teachers`)
 const teachers=ref([])
 let t_data = jsondata.data
 
@@ -45,7 +46,7 @@ onMounted(
             element.profile = md.render(text);
         }
 
-        teachers.value=t_data
+        teachers.value=t_data.sort((a,b) => a.rank - b.rank)
     
     }
 )

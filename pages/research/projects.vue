@@ -66,36 +66,14 @@ const data = {
   ],
   name: "科学研究",
 };
-
-import markdownIt from "markdown-it";
-import { onMounted } from "vue";
-import "github-markdown-css";
-
-const md = markdownIt({ html: true });
-const directions = ref("");
-
-onMounted(async () => {
-  const response1 = await fetch(
-    "http://59.64.5.189:3001/public/md/projects.md"
-  );
-
-  const text1 = await response1.text();
-
-  directions.value = md.render(text1);
-});
+const { data: records, error } = await useFetch(`${useRuntimeConfig().public.apiBase}/project`)
+const rows = computed(() => [...(records.value || [])])
+const columns = [{"key": "time", "label": "起止时间"}, {"key": "name", "label": "项目名称"}, {"key": "source", "label": "项目来源"}]
 </script>
-
 <template>
-  <div class="flex">
-    <div class="w-1/3 h-72 flex justify-start">
-      <AppSider :data="data" class="w-full"></AppSider>
-    </div>
-    <div class="flex-col m-8 w-full">
-      <div
-        id="directions"
-        v-html="directions"
-        class="break-all w-full markdown-body"
-      ></div>
-    </div>
+  <div class="flex"><aside class="w-1/3"><AppSider :data="data" /></aside>
+    <section class="m-8 w-full"><p v-if="error">数据加载失败。</p>
+      <UTable :rows="rows" :columns="columns" />
+    </section>
   </div>
 </template>

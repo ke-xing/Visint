@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
     links: [
         {
@@ -45,7 +46,7 @@ const tech = ref('')
 
 onMounted(
     async () => {
-        const response1 = await fetch('http://59.64.5.189:3001/public/md/revolution.md')
+        const response1 = await fetch(`${apiBase}/public/md/revolution.md`)
 
         const text1 = await response1.text()
 

@@ -24,70 +24,14 @@ const data = {
   ],
   name: "人才培养",
 };
-import axios from "axios";
-const awards2 = ref([]);
-
-const awards3 = ref([]);
-
-const items = [
-  {
-    label: "教师",
-  },
-  {
-    label: "学生",
-  },
-];
-
-const page = ref(0);
-
-function onChange(index) {
-  page.value = index;
-}
-
-import markdownIt from "markdown-it";
-import { onMounted } from "vue";
-
-const md = markdownIt({ html: true });
-const jsondata = await axios.get("http://59.64.5.189:3001/awards");
-
-let t_data = jsondata.data;
-
-onMounted(async () => {
-  for (const element of t_data) {
-    if (element.category != "award1") {
-      const response = await fetch(element.md);
-      const text = await response.text();
-      element.profile = md.render(text);
-    }
-  }
-
-  t_data.forEach((award) => {
-    if (award.category === "award2") {
-      awards2.value.push(award);
-    } else if (award.category === "award3") {
-      awards2.value.push(award);
-    }
-  });
-});
+const { data: records, error } = await useFetch(`${useRuntimeConfig().public.apiBase}/teachawards`)
+const rows = computed(() => [...(records.value || [])].sort((a,b) => a.rank-b.rank))
+const columns = [{"key": "time", "label": "时间"}, {"key": "grade", "label": "奖项"}, {"key": "level", "label": "级别"}, {"key": "name", "label": "成果名称"}, {"key": "man", "label": "主要完成人"}]
 </script>
-
 <template>
-  <div class="flex">
-    <div class="w-1/3 h-96 flex justify-start">
-      <AppSider :data="data" class="w-full"></AppSider>
-    </div>
-    <div class="flex-col p-4 w-full">
-
-      <div class="flex-col w-full m-4">
-        <Card
-          v-for="award in awards2"
-          :info="award"
-          :key="award.id"
-          class="w-full"
-        >
-        </Card>
-      </div>
-     
-    </div>
+  <div class="flex"><aside class="w-1/3"><AppSider :data="data" /></aside>
+    <section class="m-8 w-full"><p v-if="error">数据加载失败。</p>
+      <UTable :rows="rows" :columns="columns" />
+    </section>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 import markdownIt from "markdown-it";
 import { ref, onMounted } from "vue";
 
@@ -6,14 +7,14 @@ const md = markdownIt();
 const markdownContent = ref("");
 import axios from "axios";
 
-const jsondata = await axios.get("http://59.64.5.189:3001/profile");
+const jsondata = await axios.get(`${apiBase}/profile`);
 const items = ref([]);
 
 // 通过 fetch 获取静态文件中的 Markdown 内容
 onMounted(async () => {
   items.value = jsondata.data.img_urls;
   const response = await fetch(
-    "http://59.64.5.189:3001/public/md/profile/profile.md"
+    `${apiBase}/public/md/profile/profile.md`
   );
   const text = await response.text();
   markdownContent.value = md.render(text);
@@ -35,8 +36,7 @@ onMounted(async () => {
 
       <template #footer>
         <div class="flex-col justify-center items-center">
-          <NuxtImg v-for="item in items" :src="item" class="m-4 w-full">
-          </NuxtImg>
+          <img v-for="item in items" :src="item" class="m-4 w-full" />
         </div>
       </template>
     </UCard>

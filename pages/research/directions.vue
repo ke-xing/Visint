@@ -1,4 +1,5 @@
 <script setup>
+const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
     {
@@ -76,7 +77,7 @@ const directions = ref("");
 
 onMounted(async () => {
   const response1 = await fetch(
-    "http://59.64.5.189:3001/public/md/directions.md"
+    `${apiBase}/public/md/directions.md`
   );
 
   const text1 = await response1.text();
@@ -96,6 +97,7 @@ onMounted(async () => {
         v-html="directions"
         class="break-all w-full markdown-body"
       ></div>
+      <img :src="`${apiBase}/public/img/directions/0.png`" />
     </div>
   </div>
 </template>
