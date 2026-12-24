@@ -1,24 +1,23 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ICIT 内容管理</title>
-<style>
-body{font:16px/1.6 system-ui;margin:2rem auto;padding:0 1rem;max-width:72rem;color:#203047} input,select,textarea,button{font:inherit;padding:.35rem;margin:.25rem}label{display:block}textarea{width:min(36rem,85%)}section{border-top:1px solid #ccd5df;margin-top:1rem}button{cursor:pointer}#message{white-space:pre-wrap} [hidden]{display:none!important}
-</style>
-<style>
-summary{cursor:pointer;padding:.4rem 0}details[open]{padding-bottom:1rem}details dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem 1rem}details dt{font-weight:600}details dd{margin:0;overflow-wrap:anywhere}details pre{white-space:pre-wrap;overflow-wrap:anywhere}
-</style>
-<h1>ICIT 内容管理</h1>
-<p id="previewNotice" hidden>内容预览 · 无需登录。选择栏目，点击记录即可查看详情。</p>
-<form id="login"><label>账号 <input name="username" autocomplete="username" required></label>
+<link rel="stylesheet" href="/myhome/admin.css">
+<header><img src="/backend/public/img/header/bjtu.png" alt="智能技术创新研究中心"><a href="/" target="_blank" rel="noopener">查看主站 ↗</a></header>
+<div class="bluebar"><strong>网站内容管理</strong><span id="previewNotice" hidden>只读预览 · 无需登录</span></div>
+<form id="login"><h1>管理员登录</h1><label>账号 <input name="username" autocomplete="username" required></label>
 <label>密码 <input name="password" type="password" autocomplete="current-password" required></label><button>登录</button></form>
 <p id="message" role="status" aria-live="polite"></p>
 <main hidden>
-  <label>管理页面 <select id="page"></select></label>
-  <label>内容类型 <select id="type"></select></label>
-  <button id="refresh">刷新列表</button><button id="create">新增记录</button>
+  <aside><strong>栏目导航</strong><nav id="nav" aria-label="栏目导航"></nav><label class="mobileNav">切换栏目 <select id="page"></select></label></aside>
+  <div class="workspace"><div class="context">内容管理 <span aria-hidden="true">/</span> <span id="groupName"></span></div>
+  <h1 id="pageTitle"></h1><p id="pageHelp"></p>
+  <section id="overview" hidden><h2>内容概览</h2><div id="metrics"></div><h2>最近发布</h2><ul id="recent"></ul></section>
+  <div class="tools"><label id="typeWrap">内容类型 <select id="type"></select></label><label id="searchWrap">查找记录 <input id="search" type="search" placeholder="输入名称、编号或关键词"></label>
+  <button id="refresh">刷新列表</button><button class="primary" id="create">新增记录</button></div>
+  <section id="editor" hidden><h2 id="heading"></h2><form id="record"><div id="fields"></div><div class="actions"><button class="primary">保存记录</button><button type="button" id="cancel">取消</button><small>⌘ / Ctrl + Enter 保存</small></div></form></section>
   <ul id="list"></ul>
-  <section id="editor" hidden><h2 id="heading"></h2><form id="record"><div id="fields"></div><button>保存记录</button></form></section>
-  <section><h2>资源管理</h2>
+  <div id="pager" hidden><span id="range"></span><button id="prev">上一页</button><button id="next">下一页</button></div>
+  <section><h2 id="resourceTitle">资源管理</h2>
     <form id="assets"><label>操作 <select name="op">
       <option value="list">列出目录图片</option><option value="upload">上传图片</option><option value="delete">删除图片</option>
       <option value="mkdir">新建目录</option><option value="avatar">替换头像</option><option value="docx">上传新闻文档（PDF / DOCX）</option><option value="markdown">编辑正文 / 导入文本</option>
@@ -28,8 +27,9 @@ summary{cursor:pointer;padding:.4rem 0}details[open]{padding-bottom:1rem}details
     <label>上传文件 <input type="file" name="file"></label>
     <div id="textTools" hidden><label>从文件导入（不会立即发布） <input type="file" id="importText" accept=".md,.markdown,.txt,.csv,.tsv"></label>
     <label>文本编码 <select id="encoding"><option value="auto">自动（UTF-8 / UTF-16 BOM / GB18030）</option><option value="utf-8">UTF-8</option><option value="gb18030">GB18030 / GBK</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option></select></label>
+    <div class="formatBar" aria-label="正文排版"><button type="button" data-format="heading">小标题</button><button type="button" data-format="bold">加粗</button><button type="button" data-format="list">项目列表</button><small id="textCount"></small></div>
     <label>正文（支持粘贴纯文本和 Markdown）<textarea rows="12" name="content"></textarea></label></div>
     <p id="policyHint" aria-live="polite"></p>
     <button>执行</button></form><pre id="assetResult"></pre>
   </section>
-</main><script type="module" src="/myhome/admin.js"></script></html>
+  </div></main><script type="module" src="/myhome/admin.js"></script></html>

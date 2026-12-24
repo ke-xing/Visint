@@ -22,6 +22,7 @@ const base = 'http://127.0.0.1:18473'
       const url = new URL(r.request().url()), path = url.pathname
       if (url.origin !== base) return r.abort()
       if (path.startsWith('/myhome')) {
+        if(path.endsWith('.css')) return r.fulfill({contentType:'text/css',body:readFileSync('admin/admin.css')})
         const js = path.endsWith('/admin.js')
         return r.fulfill({contentType:js?'text/javascript':'text/html',body:readFileSync(js?'admin/admin.js':'admin/index.html')})
       }
@@ -57,6 +58,9 @@ const base = 'http://127.0.0.1:18473'
     await page.locator('#record [name=name]').fill('新项目')
     await page.getByRole('button',{name:'保存记录'}).click()
     await page.getByText('#6 新项目').waitFor()
+    await page.locator('#search').fill('新项目')
+    assert.equal(await page.locator('#list li').count(),1)
+    await page.locator('#search').fill('')
     page.on('dialog', d=>d.accept())
     await page.locator('[name=op]').selectOption('markdown')
     await page.locator('[name=target]').fill('md/fixture.md')

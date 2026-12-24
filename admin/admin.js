@@ -23,6 +23,7 @@ function assetControls() {
   assets.file.accept = (image ? policy.images : policy.documents).join(',')
   assets.filename.parentElement.hidden = op !== 'delete'
   $('#textTools').hidden = op !== 'markdown'
+  $('#textCount').textContent=`${assets.content.value.length} 字符`
   $('#policyHint').textContent = upload ? `支持 ${assets.file.accept}，每个文件最多 ${(image ? policy.imageBytes : policy.documentBytes)/1048576} MiB。${op === 'upload' ? '可多选，按顺序上传；同名将替换。' : ''}` :
     op === 'markdown' ? `导入后可修改，保存上限 ${policy.textBytes/1048576} MiB（UTF-8）。CSV/TSV 按文本导入。` : ''
 }
@@ -39,10 +40,11 @@ async function importText() {
   text = text.replace(/\r\n?/g,'\n')
   if (new Blob([text]).size>policy.textBytes) throw Error('转换为 UTF-8 后超出正文上限')
   if (assets.content.value && !confirm('替换编辑框中的内容？服务器正文尚不会改变。')) return
-  assets.content.value = text; msg('文本已导入。请检查内容，然后保存。')
+  assets.content.value = text; assets.content.dispatchEvent(new Event('input'));msg('文本已导入。请检查内容，然后保存。')
 }
 // Known routes from the deployment inventory. Markdown and image sections share one editor.
 const pages = {
+  overview:['工作台','overview'],
   home:['首页图片','list','img/index'],profile:['中心简介','markdown','md/profile/profile.md'],
   news:['新闻','news'],about:['加入我们','markdown','md/joinus.md'],
   'stuff/teacher':['师资力量','teacher'],'stuff/student':['学生培养','student'],'stuff/gradua':['桃李天下','gradua'],
@@ -54,7 +56,40 @@ const pages = {
   'cultivate/course':['课程建设','markdown','md/course.md'],'cultivate/teach':['教学改革','markdown','md/revolution.md'],
   'cultivate/competition':['学科竞赛','composition'],'resource/code':['代码集','placeholder'],'resource/data':['数据集','placeholder']
 }
-for (const [path,[label]] of Object.entries(pages)) $('#page').add(new Option(label,path))
+const groups={overview:'工作空间',home:'中心概况',profile:'中心概况',about:'中心概况',news:'中心概况',stuff:'研究人员',research:'科学研究',cultivate:'人才培养',resource:'资源共享'}
+const sectionOf=path=>groups[path.split('/')[0]]
+let dirty=false, activePage='', allRows=[], pageNumber=1
+const pageSize=12
+function discard(){return !dirty || confirm('有尚未保存的修改，确定放弃吗？')}
+function go(path){
+  if(!discard()){$('#page').value=activePage;return}
+  history.pushState({},'',`/myhome/${path}`);openPage().catch(err=>msg(err.message))
+}
+for(const group of new Set(Object.values(groups))){
+  const h=document.createElement('h3');h.textContent=group;$('#nav').append(h)
+  for(const [path,[label]] of Object.entries(pages).filter(([p])=>sectionOf(p)===group)){
+    $('#page').add(new Option(label,path))
+    const a=document.createElement('a');a.href='/myhome/'+path;a.dataset.path=path;a.textContent=label
+    a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(path)};$('#nav').append(a)
+  }
+}
+async function overview(){
+  $('#overview').hidden=false;$('#metrics').replaceChildren();$('#recent').replaceChildren()
+  await Promise.all([['news','news'],['stuff/teacher','teachers'],['stuff/student','students'],['research/project','project']].map(async([path,endpoint])=>{
+    const card=document.createElement('button'),count=document.createElement('strong'),label=document.createElement('span')
+    count.textContent='…';label.textContent=pages[path][0];card.append(count,label);card.onclick=()=>go(path);$('#metrics').append(card)
+    try {
+      const rows=(await (await api(endpoint)).json()) || [];if(!card.isConnected)return
+      count.textContent=rows.length
+      if(path==='news')for(const row of [...rows].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).slice(0,5)){
+        const li=document.createElement('li'),link=document.createElement('a'),date=document.createElement('time')
+        link.href='/article?id='+encodeURIComponent(row.id);link.target='_blank';link.rel='noopener';link.textContent=row.title
+        date.textContent=(row.time||'').slice(0,10);li.append(link,date);$('#recent').append(li)
+      }
+    }catch{count.textContent='暂不可用'}
+  }))
+  if(activePage==='overview')msg('')
+}
 function publicAsset(value) {
   if(typeof value!=='string' || !value) return null
   try {
@@ -100,15 +135,22 @@ function recordPreview(row,kind) {
 }
 async function openPage() {
   let path = location.pathname.replace(/^\/myhome\/?/,'')
-  if (!Object.hasOwn(pages,path)) path = 'home'
+  if (!Object.hasOwn(pages,path)) path = 'overview'
+  activePage=path;dirty=false;msg('正在加载…')
   $('#page').value = path
+  $('#pageTitle').textContent=pages[path][0];$('#groupName').textContent=sectionOf(path)
+  for(const a of $('#nav').querySelectorAll('a')){if(a.dataset.path===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   const [,kind,target] = pages[path], records = Object.hasOwn(types,kind)
+  $('#overview').hidden=true;$('#pager').hidden=true;$('#searchWrap').hidden=!records;$('#search').value='';pageNumber=1
+  $('#pageHelp').textContent=kind==='overview'?'查看网站内容数量，或选择左侧栏目开始工作。':records?'按名称或关键词查找记录，展开即可查看完整资料。':'在这里查看栏目正文和相关素材。'
+  $('#resourceTitle').textContent=browsing?'栏目内容':'资源管理'
   for (const el of [$('#type').parentNode,$('#refresh'),$('#create'),$('#list')]) el.hidden = !records
   $('#editor').hidden = true
-  $('#assets').parentNode.hidden = kind === 'placeholder' || browsing
+  $('#assets').parentNode.hidden = kind === 'placeholder' || kind==='overview' || browsing
   $('#assetResult').textContent = ''; $('#assets').reset()
   if(!browsing) assetControls()
   if(browsing) $('#create').hidden = true
+  if(kind==='overview')return overview()
   if (records) { $('#type').value = kind; await load(); return }
   if (kind === 'placeholder') { msg('官网此栏目为“待补充”，后端未提供数据接口。'); return }
   if(browsing) {
@@ -134,7 +176,8 @@ async function openPage() {
   assetControls()
   if (kind === 'markdown') {
     const response = await api('public/'+target)
-    if ($('#page').value === path) form.content.value = await response.text()
+    const text=await response.text()
+    if ($('#page').value === path){form.content.value=text;assetControls()}
   }
   msg(pages[path][0])
 }
@@ -158,29 +201,51 @@ $('#login').onsubmit = guarded(async e => {
 let editingId = null
 for (const [value,[label]] of Object.entries(types)) $('#type').add(new Option(label,value))
 function edit(row) {
+  if(!discard())return
+  dirty=false
   const kind = $('#type').value
   editingId = row?.id ?? row?.ID ?? null
-  $('#heading').textContent = `${editingId ? '编辑 #' + editingId : '新增'} · ${types[kind][0]}`
+  $('#heading').textContent = `${browsing?'试填（不保存） ':''}${editingId ? '编辑 #' + editingId : '新增'} · ${types[kind][0]}`
+  $('#record button.primary').textContent=browsing?'结束试填（不保存）':'保存记录'
   const fields = $('#fields'); fields.replaceChildren()
   for (const key of (types[kind][2]+' '+(editingId ? '' : types[kind][3])).trim().split(/\s+/)) {
     const label = document.createElement('label')
-    const input = document.createElement(['abstract','content'].includes(key) ? 'textarea' : 'input')
+    const input = document.createElement(key==='category'?'select':['abstract','content'].includes(key) ? 'textarea' : 'input')
+    if(key==='category')for(const [value,name] of (kind==='student'?[['phd','博士'],['master','硕士'],['undergraduate','本科']]:[['博士','博士'],['硕士','硕士']]))input.add(new Option(name,value))
     if (key === 'rank' || (kind === 'student' && key === 'grade')) input.type = 'number'
-    input.name = key; input.value = row?.[key] ?? (kind === 'news' && key === 'time' ? new Date().toISOString() : '')
-    label.append(labels[key]+' ',input); fields.append(label)
+    input.name = key; input.value = row?.[key] ?? (key==='category'?input.options[0].value:'')
+    if(kind==='news'&&key==='time'){
+      input.type='datetime-local';const d=new Date(row?.time||Date.now());input.value=new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
+    }
+    input.required=['name','title','category'].includes(key)||(kind==='news'&&['time','abstract'].includes(key))
+    label.append(labels[key]+(input.required?' *':''),input); fields.append(label)
   }
   $('#editor').hidden = false
+  fields.querySelector('input,textarea,select')?.focus()
 }
 async function load() {
+  const requested=activePage
   const kind = $('#type').value
   $('#editor').hidden = true; $('#list').replaceChildren()
   const rows = await (await api(types[kind][1])).json()
-  if (kind !== $('#type').value) return
-  for (const row of rows ?? []) {
+  if (kind !== $('#type').value || requested!==activePage) return
+  allRows=rows||[];renderList()
+}
+function renderList(){
+  const kind=$('#type').value,term=$('#search').value.trim().toLowerCase()
+  const rows=allRows.filter(r=>!term||Object.values(r).some(v=>typeof v!=='object'&&String(v).toLowerCase().includes(term)))
+  const pagesCount=Math.max(1,Math.ceil(rows.length/pageSize));pageNumber=Math.min(pageNumber,pagesCount)
+  $('#list').replaceChildren();$('#pager').hidden=!rows.length
+  $('#range').textContent=`${pageNumber} / ${pagesCount} 页 · 共 ${rows.length} 条`
+  $('#prev').disabled=pageNumber===1;$('#next').disabled=pageNumber===pagesCount
+  for (const row of rows.slice((pageNumber-1)*pageSize,pageNumber*pageSize)) {
     const id = row.ID ?? row.id
     const li = document.createElement('li')
-    li.append(`#${id} ${row.name ?? row.title} `)
-    if(browsing) {li.replaceChildren(recordPreview(row,kind));$('#list').append(li);continue}
+    li.append(recordPreview(row,kind))
+    if(browsing) {
+      const trial=document.createElement('button');trial.textContent='试填编辑表单'
+      trial.onclick=()=>edit(row);li.append(trial);$('#list').append(li);continue
+    }
     for (const [label,fn] of [['编辑',()=>edit(row)],['删除', async ()=>{
       if (!confirm(`删除 #${id} ${row.name ?? row.title}？`)) return
       await api(`admin/del${kind}?${new URLSearchParams({id})}`,{method:'DELETE'}); await load()
@@ -206,22 +271,50 @@ async function load() {
     }
     $('#list').append(li)
   }
-  msg(`共 ${rows?.length ?? 0} 条记录`)
+  msg(rows.length?'':term?'没有匹配的记录，请更换关键词。':'此栏目尚无记录。')
 }
-$('#page').onchange = guarded(async () => {history.pushState({},'',`/myhome/${$('#page').value}`); await openPage()})
-window.onpopstate = guarded(async () => {if (!$('main').hidden) await openPage()})
+$('#search').oninput=()=>{pageNumber=1;renderList()}
+$('#prev').onclick=()=>{pageNumber--;renderList()};$('#next').onclick=()=>{pageNumber++;renderList()}
+$('#page').onchange = () => go($('#page').value)
+window.onpopstate = guarded(async () => {
+  if ($('main').hidden)return
+  if(!discard()){history.pushState({},'',`/myhome/${activePage}`);return}
+  await openPage()
+})
 $('#type').onchange = guarded(async () => {
   const path = Object.keys(pages).find(key => pages[key][1] === $('#type').value)
+  if(!discard()){$('#type').value=pages[activePage][1];return}
   history.pushState({},'',`/myhome/${path}`); await openPage()
 })
-$('#refresh').onclick = guarded(load)
+$('#refresh').onclick = guarded(async()=>{if(discard()){dirty=false;await load()}})
 $('#create').onclick = () => edit(null)
+$('#cancel').onclick=()=>{if(discard()){dirty=false;$('#editor').hidden=true;$('#create').focus()}}
+$('#record').oninput=()=>{dirty=true}
+assets.content.oninput=()=>{dirty=true;$('#textCount').textContent=`${assets.content.value.length} 字符`}
+for(const button of document.querySelectorAll('[data-format]'))button.onclick=()=>{
+  const t=assets.content, s=t.selectionStart, e=t.selectionEnd, selected=t.value.slice(s,e)
+  const op=button.dataset.format
+  const text=op==='bold'?`**${selected||'重点内容'}**`:
+    (s>0&&t.value[s-1]!=='\n'?'\n':'')+(op==='heading'?'## '+(selected||'小标题'):(selected||'列表项').split('\n').map(line=>'- '+line).join('\n'))
+  t.setRangeText(text,s,e,'end');t.focus();t.dispatchEvent(new Event('input'))
+}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&e.target.closest('#record,#textTools')){
+    e.preventDefault();e.target.closest('form').requestSubmit()
+  }
+})
 $('#record').onsubmit = guarded(async e => {
+  if(browsing){dirty=false;$('#editor').hidden=true;msg('试填已结束，没有保存或更改任何记录。');return}
   const kind = $('#type').value, data = Object.fromEntries(new FormData(e.target))
   for (const el of e.target.querySelectorAll('input[type=number]')) data[el.name] = Number(el.value)
   if (editingId) data.id = editingId
-  await api(editingId ? `admin/edit${kind}` : `add${kind === 'gradua' ? 'graduas' : kind}`,json(data))
-  await load(); msg('记录已保存')
+  if(kind==='news'&&data.time)data.time=new Date(data.time).toISOString()
+  const button=e.target.querySelector('button');if(button.disabled)return;button.disabled=true
+  try{
+    await api(editingId ? `admin/edit${kind}` : `add${kind === 'gradua' ? 'graduas' : kind}`,json(data))
+    dirty=false;await load();msg('记录已保存')
+  }finally{button.disabled=false}
 })
 $('#assets').onsubmit = guarded(async e => {
   const f = new FormData(e.target), op = f.get('op'), target = f.get('target').trim()
@@ -231,7 +324,7 @@ $('#assets').onsubmit = guarded(async e => {
   if (['upload','avatar','docx'].includes(op)) {
     const files = [...assets.file.files]; if (!files.length) throw Error('请选择文件')
     const limit = op === 'docx' ? policy.documentBytes : policy.imageBytes
-    const results = []; const button = e.target.querySelector('button');button.disabled = true
+    const results = []; const button = e.target.querySelector(':scope > button');if(button.disabled)return;button.disabled = true
     try {
       for (const [i,file] of files.entries()) {
         msg(`上传 ${i+1}/${files.length}：${file.name}`)
@@ -254,7 +347,7 @@ $('#assets').onsubmit = guarded(async e => {
     if (op === 'delete') options.method = 'DELETE'
     if (op === 'mkdir') options.method = 'POST'
   }
-  $('#assetResult').textContent = await (await api(path,options)).text(); msg('操作已完成')
+  $('#assetResult').textContent = await (await api(path,options)).text(); if(op==='markdown')dirty=false;msg('操作已完成')
 })
 if(browsing){
   $('#login').hidden=true;$('#previewNotice').hidden=false;$('main').hidden=false
