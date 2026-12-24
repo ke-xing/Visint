@@ -4,6 +4,21 @@
 @tailwind utilities;
 
 .compact-nav,.compact-sections {display:none}
+.site-shell {width:100%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.site-shell > main {width:100%;min-width:0;flex:1 0 auto}
+@media(min-width:1024px){
+  .desktop-nav > ul {width:100%;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+  .desktop-nav > ul > li > a {width:100%;justify-content:center}
+  .section-layout {display:grid;grid-template-columns:clamp(14rem,21%,26rem) minmax(0,1fr)}
+  .section-layout > :first-child {width:100%}
+  .section-layout > :last-child {width:auto;margin:0;padding:clamp(1rem,1.8vw,3rem)}
+  .news-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,50rem),1fr));gap:clamp(1rem,1.4vw,2rem);padding-block:1.25rem}
+  .news-list > div {min-width:0;margin:0}
+  .news-row > :first-child:not(:empty) {max-width:32%}
+  .news-row > :last-child {flex:1;min-width:0}
+  .profile-row > :first-child {flex:none}
+  .profile-row > :last-child {min-width:0}
+}
 .section-layout > :last-child {min-width:0;flex:1 1 0%}
 .hero img {aspect-ratio:1451/529;height:auto;width:100%;object-fit:contain}
 .gallery-row {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:1rem}

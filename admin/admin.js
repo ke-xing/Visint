@@ -1,5 +1,7 @@
 // Rewritten against the recovered Go handlers. Serve on the backend's HTTPS origin.
 const $ = selector => document.querySelector(selector)
+// Only preview deployments insert this meta tag. No privileged session is issued.
+let browsing = !!document.querySelector('meta[name="visint-preview"][content="readonly"]')
 const types = {
   teacher: ['教师', 'teachers', 'name link rank', 'content img md'],
   student: ['学生', 'students', 'name category grade', 'content img md'],
@@ -60,11 +62,22 @@ async function openPage() {
   const [,kind,target] = pages[path], records = Object.hasOwn(types,kind)
   for (const el of [$('#type').parentNode,$('#refresh'),$('#create'),$('#list')]) el.hidden = !records
   $('#editor').hidden = true
-  $('#assets').parentNode.hidden = kind === 'placeholder'
+  $('#assets').parentNode.hidden = kind === 'placeholder' || browsing
   $('#assetResult').textContent = ''; $('#assets').reset()
-  assetControls()
+  if(!browsing) assetControls()
+  if(browsing) $('#create').hidden = true
   if (records) { $('#type').value = kind; await load(); return }
   if (kind === 'placeholder') { msg('官网此栏目为“待补充”，后端未提供数据接口。'); return }
+  if(browsing) {
+    const source=kind==='markdown' ? 'public/'+target : path==='home' ? 'index' : 'cultivate/situations/imgs1'
+    const response=await api(source)
+    const value=kind==='markdown' ? await response.text() : await response.json()
+    if($('#page').value!==path) return
+    const result=$('#assetResult');result.parentElement.hidden=false;$('#assets').hidden=true
+    result.style.whiteSpace='pre-wrap';result.style.overflowWrap='anywhere'
+    result.textContent=typeof value==='string'?value:(value.img_urls || value).map(v=>v.url || v).join('\n')
+    msg(pages[path][0]);return
+  }
   const form = $('#assets').elements; form.op.value = kind; form.target.value = target
   assetControls()
   if (kind === 'markdown') {
@@ -75,6 +88,7 @@ async function openPage() {
 }
 function locked() { $('main').hidden = true; $('#login').hidden = false }
 async function api(path, options = {}) {
+  if(browsing && ((options.method || 'GET')!=='GET' || path.startsWith('admin/'))) throw Error('只读预览不执行管理操作')
   const r = await fetch(`/backend/${path}`, { cache:'no-store', credentials:'same-origin', ...options,
     headers:{...options.headers,'X-Visint-Request':'admin'} })
   if (r.status === 401) locked()
@@ -114,6 +128,7 @@ async function load() {
     const id = row.ID ?? row.id
     const li = document.createElement('li')
     li.append(`#${id} ${row.name ?? row.title} `)
+    if(browsing) {$('#list').append(li);continue}
     for (const [label,fn] of [['编辑',()=>edit(row)],['删除', async ()=>{
       if (!confirm(`删除 #${id} ${row.name ?? row.title}？`)) return
       await api(`admin/del${kind}?${new URLSearchParams({id})}`,{method:'DELETE'}); await load()
@@ -189,3 +204,10 @@ $('#assets').onsubmit = guarded(async e => {
   }
   $('#assetResult').textContent = await (await api(path,options)).text(); msg('操作已完成')
 })
+$('#requestLogin').onclick=()=>{
+  browsing=false;$('#previewNotice').hidden=true;$('#assets').hidden=false;locked();msg('请登录后编辑')
+}
+if(browsing){
+  $('#login').hidden=true;$('#previewNotice').hidden=false;$('main').hidden=false
+  openPage().catch(err=>msg(err.message))
+}

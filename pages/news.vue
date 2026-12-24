@@ -14,7 +14,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <UContainer class="flex-col">
+  <UContainer class="news-list">
     <UCard v-for="item in news" class="m-4">
       <div class="news-row flex items-center justify-center">
         <div>

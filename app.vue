@@ -1,15 +1,7 @@
-<script setup>
-
-</script>
-
 <template>
-
-  <div style="max-width:1423px;margin:0 auto">
-    <AppHeader></AppHeader>
-
-    <NuxtPage></NuxtPage>
-
-    <AppFooter></AppFooter>
+  <div class="site-shell">
+    <header><AppHeader /></header>
+    <main><NuxtPage /></main>
+    <footer><AppFooter /></footer>
   </div>
 </template>
-
