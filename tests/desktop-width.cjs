@@ -24,6 +24,7 @@ const assert = require('node:assert/strict')
           await page.locator('.news-card').first().waitFor()
           const heights=await page.locator('.news-card').evaluateAll(cards=>cards.map(c=>c.getBoundingClientRect().height))
           assert(Math.max(...heights)-Math.min(...heights)<=1,`unequal news cards at ${width}: ${heights}`)
+          assert(await page.locator('.news-card').evaluateAll(cards=>cards.every((c,i)=>!i||c.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom)),`news cards are not a single column at ${width}`)
         }
       }
       console.log(`PASS ${path}: full-width shell and content, no horizontal overflow, footer reaches viewport bottom`)

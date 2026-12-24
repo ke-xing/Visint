@@ -12,7 +12,7 @@
   .section-layout {display:grid;grid-template-columns:clamp(14rem,21%,26rem) minmax(0,1fr)}
   .section-layout > :first-child {width:100%}
   .section-layout > :last-child {width:auto;margin:0;padding:clamp(1rem,1.8vw,3rem)}
-  .news-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,50rem),1fr));gap:clamp(1rem,1.4vw,2rem);padding-block:1.25rem}
+  .news-list {display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1rem,1.4vw,2rem);padding-block:1.25rem}
   .news-list > div {min-width:0;margin:0}
   .profile-row > :first-child {flex:none}
   .profile-row > :last-child {min-width:0}
