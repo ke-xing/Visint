@@ -20,6 +20,11 @@ const assert = require('node:assert/strict')
         })
         assert(m.widths.every(w=>Math.abs(w-m.viewport)<=1),`${path} ${width}: ${JSON.stringify(m)}`)
         assert(m.overflow<=1 && m.bottom>=m.height-1,`${path} ${width}: ${JSON.stringify(m)}`)
+        if(path==='/news'){
+          await page.locator('.news-card').first().waitFor()
+          const heights=await page.locator('.news-card').evaluateAll(cards=>cards.map(c=>c.getBoundingClientRect().height))
+          assert(Math.max(...heights)-Math.min(...heights)<=1,`unequal news cards at ${width}: ${heights}`)
+        }
       }
       console.log(`PASS ${path}: full-width shell and content, no horizontal overflow, footer reaches viewport bottom`)
     }
