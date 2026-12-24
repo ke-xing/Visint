@@ -4,8 +4,7 @@ import (
 	"backend/config"
 	"backend/model"
 	"encoding/json"
-	"fmt"
-	"io/fs"
+
 	"os"
 	"path/filepath"
 	"strconv"
@@ -28,28 +27,36 @@ type NewsResponse struct {
 
 func isImageFile(filename string) bool {
 	fileExtension := strings.ToLower(filepath.Ext(filename))
-	return fileExtension == ".jpg" || fileExtension == ".jpeg" || fileExtension == ".png" || fileExtension == ".gif"
+	return fileExtension == ".jpg" || fileExtension == ".jpeg" || fileExtension == ".png" || fileExtension == ".gif" || fileExtension == ".webp"
 }
 func GetNewsImages(imgFolder string) ([]string, error) {
-	var imgs []string
-	protocolPrefix := "https://icit.bjtu.edu.cn/backend/"
-
-	imgFolder = strings.TrimPrefix(imgFolder, protocolPrefix)
-	err := filepath.Walk(imgFolder, func(path string, info os.FileInfo, err error) error {
+	imgs := []string{}
+	if imgFolder == "" {
+		return imgs, nil
+	}
+	imgFolder, err := resolvePublicPath(imgFolder)
+	if err != nil {
+		return nil, err
+	}
+	root, _ := filepath.Abs("public")
+	err = filepath.Walk(imgFolder, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
 
 		if !info.IsDir() && isImageFile(path) {
-			relPath, err := filepath.Rel(imgFolder, path)
+			relPath, err := filepath.Rel(root, path)
 			if err != nil {
 				return nil
 			}
-			imgs = append(imgs, protocolPrefix+imgFolder+"/"+relPath)
+			imgs = append(imgs, "/backend/public/"+filepath.ToSlash(relPath))
 		}
 		return nil
 	})
 
+	if os.IsNotExist(err) {
+		return imgs, nil
+	}
 	return imgs, err
 }
 
@@ -392,13 +399,18 @@ func CreateNews(c *fiber.Ctx) error {
 	if err != nil {
 		return badValidation(c, err)
 	}
-	md, err := validatePublicAssetPath(teacherData.Md, "文档地址")
-	if err != nil {
-		return badValidation(c, err)
+	md, folder := teacherData.Md, teacherData.ImgFolder
+	if md != "" {
+		md, err = validatePublicAssetPath(md, "文档地址")
+		if err != nil {
+			return badValidation(c, err)
+		}
 	}
-	folder, err := validatePublicFolder(teacherData.ImgFolder)
-	if err != nil {
-		return badValidation(c, err)
+	if folder != "" {
+		folder, err = validatePublicFolder(folder)
+		if err != nil {
+			return badValidation(c, err)
+		}
 	}
 	publishedAt, err := validatePublishedAt(teacherData.PublishedAt)
 	if err != nil {
@@ -414,7 +426,9 @@ func CreateNews(c *fiber.Ctx) error {
 	teacher.MdURL = md
 	teacher.Abstract = abstract
 	teacher.Views = 0
-	teacher.ImgFolder = "https://icit.bjtu.edu.cn/backend/public/" + folder
+	if folder != "" {
+		teacher.ImgFolder = "/backend/public/" + folder
+	}
 	teacher.PublishedAt = publishedAt
 
 	err = model.CreateNews(config.DB, &teacher)
@@ -689,140 +703,6 @@ func CreateTeachAward(c *fiber.Ctx) error {
 	return c.JSON(student)
 }
 
-func AppHeader(c *fiber.Ctx) error {
-
-	img_urls := []string{
-		"https://icit.bjtu.edu.cn/backend/public/img/header/logo.png",
-		"https://icit.bjtu.edu.cn/backend/public/img/header/bjtu.png",
-	}
-	response := map[string]interface{}{
-		"img_urls": img_urls,
-	}
-	jsonData, err := json.Marshal(response)
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to marshal JSON"})
-	}
-
-	return c.Status(fiber.StatusOK).Send(jsonData)
-
-}
-
-func Index(c *fiber.Ctx) error {
-
-	img_urls, _ := GetNewsImages("./public/img/index")
-	response := map[string]interface{}{
-		"img_urls": img_urls,
-	}
-	jsonData, err := json.Marshal(response)
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to marshal JSON"})
-	}
-
-	return c.Status(fiber.StatusOK).Send(jsonData)
-}
-
-func Profile(c *fiber.Ctx) error {
-
-	dir := "public/img/profile"
-
-	var imgData []string
-
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// 检查文件扩展名是否为常见图片格式
-		ext := strings.ToLower(filepath.Ext(d.Name()))
-		if ext == ".jpg" || ext == ".png" || ext == ".jpeg" {
-
-			publicPart := ""
-			if index := strings.Index(path, "public"); index != -1 {
-				publicPart = path[index:]
-			}
-
-			// 拼接字符串
-			finalUrl := "https://icit.bjtu.edu.cn/backend/" + publicPart
-			imgData = append(imgData, finalUrl)
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("遍历目录出错: %v", err))
-	}
-	response := map[string]interface{}{
-		"img_urls": imgData,
-	}
-	// 将图片数据转换为JSON格式
-	jsonData, err := json.Marshal(response)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("生成JSON数据出错: %v", err))
-	}
-
-	// 设置响应头为JSON类型并返回数据
-	c.Set(fiber.HeaderContentType, "application/json")
-	return c.Send(jsonData)
-}
-
-func Team(c *fiber.Ctx) error {
-
-	dir := "public/img/team"
-
-	var imgData []struct {
-		URL string `json:"url"`
-		Des string `json:"des"`
-	}
-
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// 检查文件扩展名是否为常见图片格式
-		ext := strings.ToLower(filepath.Ext(d.Name()))
-		if ext == ".jpg" || ext == ".png" || ext == ".jpeg" {
-
-			publicPart := ""
-			if index := strings.Index(path, "public"); index != -1 {
-				publicPart = path[index:]
-			}
-			fileName := d.Name()
-			ext := filepath.Ext(fileName)
-			// 去除后缀，返回文件名部分
-			result := fileName[:len(fileName)-len(ext)]
-			// 拼接字符串
-			finalUrl := "https://icit.bjtu.edu.cn/backend/" + publicPart
-			imgData = append(imgData, struct {
-				URL string `json:"url"`
-				Des string `json:"des"`
-			}{
-				URL: finalUrl,
-				Des: result,
-			})
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("遍历目录出错: %v", err))
-	}
-
-	// 将图片数据转换为JSON格式
-	jsonData, err := json.Marshal(imgData)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("生成JSON数据出错: %v", err))
-	}
-
-	// 设置响应头为JSON类型并返回数据
-	c.Set(fiber.HeaderContentType, "application/json")
-	return c.Send(jsonData)
-}
-
 func GetNewsById(c *fiber.Ctx) error {
 
 	newsID := c.Query("news_id")
@@ -869,165 +749,4 @@ func GetNewsById(c *fiber.Ctx) error {
 		Views:       num,
 	}
 	return c.JSON(newsResponse)
-}
-
-func Situations1(c *fiber.Ctx) error {
-	dir := "public/img/situations/imgs1"
-
-	var imgData []struct {
-		URL string `json:"url"`
-		Des string `json:"des"`
-	}
-
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// 检查文件扩展名是否为常见图片格式
-		ext := strings.ToLower(filepath.Ext(d.Name()))
-		if ext == ".jpg" || ext == ".png" || ext == ".jpeg" {
-
-			publicPart := ""
-			if index := strings.Index(path, "public"); index != -1 {
-				publicPart = path[index:]
-			}
-			fileName := d.Name()
-			ext := filepath.Ext(fileName)
-			// 去除后缀，返回文件名部分
-			result := fileName[:len(fileName)-len(ext)]
-			// 拼接字符串
-			finalUrl := "https://icit.bjtu.edu.cn/backend/" + publicPart
-			imgData = append(imgData, struct {
-				URL string `json:"url"`
-				Des string `json:"des"`
-			}{
-				URL: finalUrl,
-				Des: result,
-			})
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("遍历目录出错: %v", err))
-	}
-
-	// 将图片数据转换为JSON格式
-	jsonData, err := json.Marshal(imgData)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("生成JSON数据出错: %v", err))
-	}
-
-	// 设置响应头为JSON类型并返回数据
-	c.Set(fiber.HeaderContentType, "application/json")
-	return c.Send(jsonData)
-}
-
-func Situations2(c *fiber.Ctx) error {
-	dir := "public/img/situations/imgs2"
-
-	var imgData []struct {
-		URL string `json:"url"`
-		Des string `json:"des"`
-	}
-
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// 检查文件扩展名是否为常见图片格式
-		ext := strings.ToLower(filepath.Ext(d.Name()))
-		if ext == ".jpg" || ext == ".png" || ext == ".jpeg" {
-
-			publicPart := ""
-			if index := strings.Index(path, "public"); index != -1 {
-				publicPart = path[index:]
-			}
-			fileName := d.Name()
-			ext := filepath.Ext(fileName)
-			// 去除后缀，返回文件名部分
-			result := fileName[:len(fileName)-len(ext)]
-			// 拼接字符串
-			finalUrl := "https://icit.bjtu.edu.cn/backend/" + publicPart
-			imgData = append(imgData, struct {
-				URL string `json:"url"`
-				Des string `json:"des"`
-			}{
-				URL: finalUrl,
-				Des: result,
-			})
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("遍历目录出错: %v", err))
-	}
-
-	// 将图片数据转换为JSON格式
-	jsonData, err := json.Marshal(imgData)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("生成JSON数据出错: %v", err))
-	}
-
-	// 设置响应头为JSON类型并返回数据
-	c.Set(fiber.HeaderContentType, "application/json")
-	return c.Send(jsonData)
-}
-func Situations3(c *fiber.Ctx) error {
-	dir := "public/img/situations/imgs3"
-
-	var imgData []struct {
-		URL string `json:"url"`
-		Des string `json:"des"`
-	}
-
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// 检查文件扩展名是否为常见图片格式
-		ext := strings.ToLower(filepath.Ext(d.Name()))
-		if ext == ".jpg" || ext == ".png" || ext == ".jpeg" {
-
-			publicPart := ""
-			if index := strings.Index(path, "public"); index != -1 {
-				publicPart = path[index:]
-			}
-			fileName := d.Name()
-			ext := filepath.Ext(fileName)
-			// 去除后缀，返回文件名部分
-			result := fileName[:len(fileName)-len(ext)]
-			// 拼接字符串
-			finalUrl := "https://icit.bjtu.edu.cn/backend/" + publicPart
-			imgData = append(imgData, struct {
-				URL string `json:"url"`
-				Des string `json:"des"`
-			}{
-				URL: finalUrl,
-				Des: result,
-			})
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("遍历目录出错: %v", err))
-	}
-
-	// 将图片数据转换为JSON格式
-	jsonData, err := json.Marshal(imgData)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString(fmt.Sprintf("生成JSON数据出错: %v", err))
-	}
-
-	// 设置响应头为JSON类型并返回数据
-	c.Set(fiber.HeaderContentType, "application/json")
-	return c.Send(jsonData)
 }

@@ -1,4 +1,5 @@
 <script setup>
+const api = useContentApi()
 const apiBase = useRuntimeConfig().public.apiBase
 const data = {
   links: [
@@ -68,19 +69,17 @@ const data = {
   name: "科学研究",
 };
 
-import markdownIt from "markdown-it";
+import { contentRenderer } from '~/utils/content'
 import { onMounted } from "vue";
 import "github-markdown-css";
 
-const md = markdownIt({ html: true });
+const md = contentRenderer(true);
 const directions = ref("");
 
 onMounted(async () => {
-  const response1 = await fetch(
-    `${apiBase}/public/md/directions.md`
-  );
+  const response1 = await api.text('md/directions.md');
 
-  const text1 = await response1.text();
+  const text1 = response1;
 
   directions.value = md.render(text1);
 });

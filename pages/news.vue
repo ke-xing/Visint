@@ -1,13 +1,13 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
-import axios from "axios";
+const api = useContentApi()
+
 import { onMounted } from "vue";
-const res = await axios.get(`${apiBase}/news`);
+const res = await api.get('news');
 
 const news = ref([]);
 let n = [];
 onMounted(async () => {
-  n = res.data;
+  n = res;
   n.sort((a,b) => Date.parse(b.time) - Date.parse(a.time));
   news.value = n;
 });

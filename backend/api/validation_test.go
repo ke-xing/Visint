@@ -108,7 +108,7 @@ func TestAuthenticatedWritesAreRateLimited(t *testing.T) {
 
 	for index := 1; index <= 31; index++ {
 		request := httptest.NewRequest("POST", "/backend/probe", nil)
-		request.Header.Set(fiber.HeaderAuthorization, "Bearer "+token)
+		request.Header.Set("Cookie", adminSessionCookie+"="+token)
 		response, err := app.Test(request)
 		if err != nil {
 			t.Fatal(err)

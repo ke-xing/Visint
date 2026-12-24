@@ -3,40 +3,58 @@ package main
 import (
 	"backend/api"
 	"backend/config"
-	"backend/model"
+	"backend/migrations"
 	"crypto/tls"
 	"net"
+	"os"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 )
 
 func main() {
 	config.Connect()
-	config.DB.AutoMigrate(&model.Teacher{}, &model.News{}, &model.Student{}, &model.Award{}, &model.Composition{}, &model.Gradua{}, &model.TeachAward{}, &model.Project{})
+	if len(os.Args) > 1 {
+		if len(os.Args) != 2 || os.Args[1] != "migrate" {
+			panic("usage: backend [migrate]")
+		}
+		if err := migrations.Apply(config.DB); err != nil {
+			panic(err)
+		}
+		return
+	}
+	if err := migrations.Check(config.DB); err != nil {
+		panic(err)
+	}
 	app := fiber.New(fiber.Config{
+		BodyLimit:   api.BodyLimit(),
+		ReadTimeout: 10 * time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: 60 * time.Second,
 		ProxyHeader:             fiber.HeaderXForwardedFor,
 		EnableTrustedProxyCheck: true,
 		TrustedProxies:          []string{"127.0.0.1", "::1"},
 		EnableIPValidation:      true,
 	})
 
-	app.Use(logger.New())
-	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "https://59.64.5.189,http://localhost:3000,https://icit.bjtu.edu.cn", // 允许来自这个源的请求
-		AllowMethods:     "GET, POST, PUT, DELETE",                                             // 允许的HTTP方法
-		AllowHeaders:     "Origin, Content-Type, Content-Length, Accept, Authorization",
-		ExposeHeaders:    "Content-Length",
-		AllowCredentials: true,
-	}))
+	app.Use(logger.New(logger.Config{Format: "${time} ${method} ${path} ${status} ${latency}\n"}))
 
 	api.SetupRoutes(app)
 
-	const (
-		certFile = "/etc/letsencrypt/live/icit.bjtu.edu.cn/fullchain.pem"
-		keyFile  = "/etc/letsencrypt/live/icit.bjtu.edu.cn/privkey.pem"
-	)
+	addr := os.Getenv("LISTEN_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:3001"
+	}
+	certFile, keyFile := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")
+	if certFile == "" && keyFile == "" {
+		host, _, err := net.SplitHostPort(addr)
+		if err != nil || !net.ParseIP(host).IsLoopback() {
+			panic("HTTP listener must be loopback; configure TLS otherwise")
+		}
+		if err := app.Listen(addr); err != nil {
+			panic(err)
+		}
+		return
+	}
 
 	// 证书热重载：Let's Encrypt 自动续期替换文件后，无需重启即可生效
 	reloader, err := newCertReloader(certFile, keyFile)
@@ -44,7 +62,7 @@ func main() {
 		panic(err)
 	}
 
-	ln, err := net.Listen("tcp", ":3001")
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		panic(err)
 	}

@@ -1,5 +1,5 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
+const api = useContentApi()
 const data = {
   links: [
     {
@@ -68,30 +68,26 @@ const data = {
   name: "科学研究",
 };
 
-import markdownIt from "markdown-it";
+import { contentRenderer } from '~/utils/content'
 import { onMounted } from "vue";
 import "github-markdown-css";
 
-const md = markdownIt({ html: true });
+const md = contentRenderer(true);
 const s1 = ref("");
 const s2 = ref("");
 
 onMounted(async () => {
-  const response1 = await fetch(
-    `${apiBase}/public/md/situations/0.md`
-  );
-  const response2 = await fetch(
-    `${apiBase}/public/md/situations/1.md`
-  );
+  const response1 = await api.text('md/situations/0.md');
+  const response2 = await api.text('md/situations/1.md');
 
-  const text1 = await response1.text();
-  const text2 = await response2.text();
+  const text1 = response1;
+  const text2 = response2;
 
   s1.value = md.render(text1);
   s2.value = md.render(text2);
 });
 
-const [imgs1, imgs2, imgs3] = await Promise.all([1,2,3].map(n => $fetch(`${apiBase}/cultivate/situations/imgs${n}`)))
+const [imgs1, imgs2, imgs3] = await Promise.all([1,2,3].map(n => api.get(`cultivate/situations/imgs${n}`)))
 </script>
 
 <template>

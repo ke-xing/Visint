@@ -1,13 +1,13 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
+const api = useContentApi()
 const items = ref([]);
 
 const carouselRef = ref();
 
-import axios from "axios";
 
-const jsondata = await axios.get(`${apiBase}/index`);
-const res = await axios.get(`${apiBase}/news`);
+
+const jsondata = await api.get('index');
+const res = await api.get('news');
 
 const news1 = ref([]);
 const news2 = ref([]);
@@ -17,7 +17,7 @@ let news = [];
 let timer;
 onUnmounted(() => clearInterval(timer));
 onMounted(() => {
-  items.value = jsondata.data.img_urls || [];
+  items.value = jsondata.img_urls || [];
 
   timer = setInterval(() => {
     if (!carouselRef.value) return;
@@ -28,7 +28,7 @@ onMounted(() => {
 
     carouselRef.value.next();
   }, 3000);
-  news = res.data;
+  news = res;
   news.sort((a,b) => Date.parse(b.time) - Date.parse(a.time));
   news1.value = news.slice(0, 1);
   news2.value = news.slice(1, 2);

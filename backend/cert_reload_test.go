@@ -155,23 +155,22 @@ func TestCertReloaderLiveTLS(t *testing.T) {
 	}
 	defer ln.Close()
 
-	serveOnce := func(t *testing.T) {
-		t.Helper()
+	served := make(chan error, 1)
+	serveOnce := func() {
 		conn, err := ln.Accept()
-		if err != nil {
-			t.Fatal(err)
+		if err == nil {
+			defer conn.Close()
+			_, err = conn.Write([]byte("ok"))
 		}
-		defer conn.Close()
-		// 触发 TLS 握手
-		if _, err := conn.Write([]byte("ok")); err != nil {
-			t.Fatal(err)
-		}
+		served <- err
 	}
-
 	// 第一次握手：应拿到 serial=1
-	go serveOnce(t)
+	go serveOnce()
 	conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{InsecureSkipVerify: true})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-served; err != nil {
 		t.Fatal(err)
 	}
 	firstSerial := leafSerial(t, conn.ConnectionState().PeerCertificates[0])
@@ -182,12 +181,15 @@ func TestCertReloaderLiveTLS(t *testing.T) {
 
 	// 模拟续期：覆盖证书文件，再次握手应拿到 serial=2
 	writeTestCert(t, dir, "second", 2)
-	go serveOnce(t)
+	go serveOnce()
 	conn, err = tls.Dial("tcp", ln.Addr().String(), &tls.Config{InsecureSkipVerify: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
+	if err := <-served; err != nil {
+		t.Fatal(err)
+	}
 	secondSerial := leafSerial(t, conn.ConnectionState().PeerCertificates[0])
 	if secondSerial != 2 {
 		t.Fatalf("second handshake serial = %d, want 2", secondSerial)

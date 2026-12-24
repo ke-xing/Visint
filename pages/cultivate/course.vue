@@ -1,5 +1,5 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
+const api = useContentApi()
 const data = {
     links: [
         {
@@ -35,19 +35,19 @@ const data = {
     ],
     name: '人才培养',
 }
-import markdownIt from 'markdown-it';
+import { contentRenderer } from '~/utils/content'
 import { onMounted } from 'vue';
 
 
-const md = markdownIt({ html: true })
+const md = contentRenderer(true)
 const tech = ref('')
 
 
 onMounted(
     async () => {
-        const response1 = await fetch(`${apiBase}/public/md/course.md`)
+        const response1 = await api.text('md/course.md');
 
-        const text1 = await response1.text()
+        const text1 = response1
 
         tech.value = md.render(text1)
 

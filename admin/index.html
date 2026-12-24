@@ -17,11 +17,15 @@ body{font:16px/1.6 system-ui;margin:2rem auto;padding:0 1rem;max-width:72rem;col
   <section><h2>资源管理</h2>
     <form id="assets"><label>操作 <select name="op">
       <option value="list">列出目录图片</option><option value="upload">上传图片</option><option value="delete">删除图片</option>
-      <option value="mkdir">新建目录</option><option value="avatar">替换头像</option><option value="docx">上传新闻 DOCX</option><option value="markdown">保存 Markdown</option>
+      <option value="mkdir">新建目录</option><option value="avatar">替换头像</option><option value="docx">上传新闻文档（PDF / DOCX）</option><option value="markdown">编辑正文 / 导入文本</option>
     </select></label>
     <label>目录 / 目标文件路径 / 新闻编号 <input name="target" required></label>
     <label>删除图片的文件名 <input name="filename"></label>
-    <label>上传文件 <input type="file" name="file"></label><label>Markdown 正文 <textarea name="content"></textarea></label>
+    <label>上传文件 <input type="file" name="file"></label>
+    <div id="textTools" hidden><label>从文件导入（不会立即发布） <input type="file" id="importText" accept=".md,.markdown,.txt,.csv,.tsv"></label>
+    <label>文本编码 <select id="encoding"><option value="auto">自动（UTF-8 / UTF-16 BOM / GB18030）</option><option value="utf-8">UTF-8</option><option value="gb18030">GB18030 / GBK</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option></select></label>
+    <label>正文（支持粘贴纯文本和 Markdown）<textarea rows="12" name="content"></textarea></label></div>
+    <p id="policyHint" aria-live="polite"></p>
     <button>执行</button></form><pre id="assetResult"></pre>
   </section>
 </main><script type="module" src="/myhome/admin.js"></script></html>

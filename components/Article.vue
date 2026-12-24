@@ -1,22 +1,20 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
-import markdownIt from "markdown-it";
+const api = useContentApi()
+import { contentRenderer } from '~/utils/content'
 import { ref, onMounted } from "vue";
 
-const md = markdownIt();
+const md = contentRenderer();
 const markdownContent = ref("");
-import axios from "axios";
 
-const jsondata = await axios.get(`${apiBase}/profile`);
+
+const jsondata = await api.get('profile');
 const items = ref([]);
 
 // 通过 fetch 获取静态文件中的 Markdown 内容
 onMounted(async () => {
-  items.value = jsondata.data.img_urls;
-  const response = await fetch(
-    `${apiBase}/public/md/profile/profile.md`
-  );
-  const text = await response.text();
+  items.value = jsondata.img_urls;
+  const response = await api.text('md/profile/profile.md');
+  const text = response;
   markdownContent.value = md.render(text);
 });
 </script>

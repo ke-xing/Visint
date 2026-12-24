@@ -231,10 +231,6 @@ func verifyAdminToken(token string) bool {
 }
 
 func requestAdminToken(c *fiber.Ctx) string {
-	authorization := strings.TrimSpace(c.Get(fiber.HeaderAuthorization))
-	if len(authorization) > 7 && strings.EqualFold(authorization[:7], "Bearer ") {
-		return strings.TrimSpace(authorization[7:])
-	}
 	return c.Cookies(adminSessionCookie)
 }
 

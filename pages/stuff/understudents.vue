@@ -1,5 +1,5 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
+const api = useContentApi()
 const data = {
   links: [
     {
@@ -18,25 +18,25 @@ const data = {
   name: "研究人员",
 };
 
-import markdownIt from "markdown-it";
+import { contentRenderer } from '~/utils/content'
 import { onMounted } from "vue";
-import axios from "axios";
+
 import StudentCard from "~/components/StudentCard.vue";
 
-const md = markdownIt({ html: true });
+const md = contentRenderer(true);
 
 const under = ref([]);
 const master = ref([]);
 const phd = ref([]);
 
-const jsondata = await axios.get(`${apiBase}/students`);
+const jsondata = await api.get('students');
 
-let t_data = jsondata.data;
+let t_data = jsondata;
 
 onMounted(async () => {
   for (const element of t_data) {
-    const response = await axios.get(element.md);
-    const text = response.data;
+    const response = await api.text(element.md);
+    const text = response;
     element.profile = md.render(text);
   }
   t_data.sort((a,b) => a.grade-b.grade).forEach((student) => {

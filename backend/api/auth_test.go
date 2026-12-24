@@ -2,7 +2,7 @@ package api
 
 import (
 	"bytes"
-	"encoding/json"
+
 	"io"
 	"net/http/httptest"
 	"os"
@@ -36,8 +36,8 @@ func TestLoginIssuesSignedSession(t *testing.T) {
 	}
 	defer response.Body.Close()
 
-	if response.StatusCode != fiber.StatusOK {
-		t.Fatalf("expected 200, got %d", response.StatusCode)
+	if response.StatusCode != fiber.StatusNoContent {
+		t.Fatalf("expected 204, got %d", response.StatusCode)
 	}
 	cookies := response.Cookies()
 	if len(cookies) != 1 || cookies[0].Name != adminSessionCookie || !cookies[0].HttpOnly {
@@ -48,14 +48,8 @@ func TestLoginIssuesSignedSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var result struct {
-		AccessToken string `json:"accessToken"`
-	}
-	if err := json.Unmarshal(body, &result); err != nil {
-		t.Fatal(err)
-	}
-	if !verifyAdminToken(result.AccessToken) {
-		t.Fatal("login returned an invalid access token")
+	if len(body) != 0 || !verifyAdminToken(cookies[0].Value) {
+		t.Fatal("expected cookie-only session")
 	}
 }
 
@@ -108,21 +102,22 @@ func TestAnonymousWriteRequestsAreRejected(t *testing.T) {
 		{"POST", "/backend/admin/index/upimg"},
 		{"POST", "/backend/admin/index/changeavatar"},
 		{"POST", "/backend/admin/docx"},
-		{"GET", "/backend/admin/delnews"},
-		{"GET", "/backend/admin/delteacher"},
-		{"GET", "/backend/admin/delstudent"},
-		{"GET", "/backend/admin/delaward"},
-		{"GET", "/backend/admin/delproject"},
-		{"GET", "/backend/admin/delcomposition"},
-		{"GET", "/backend/admin/delteachaward"},
-		{"GET", "/backend/admin/delgradua"},
-		{"GET", "/backend/admin/index/delimg"},
-		{"GET", "/backend/admin/mkdir"},
+		{"DELETE", "/backend/admin/delnews"},
+		{"DELETE", "/backend/admin/delteacher"},
+		{"DELETE", "/backend/admin/delstudent"},
+		{"DELETE", "/backend/admin/delaward"},
+		{"DELETE", "/backend/admin/delproject"},
+		{"DELETE", "/backend/admin/delcomposition"},
+		{"DELETE", "/backend/admin/delteachaward"},
+		{"DELETE", "/backend/admin/delgradua"},
+		{"DELETE", "/backend/admin/index/delimg"},
+		{"POST", "/backend/admin/mkdir"},
 	}
 
 	for _, test := range tests {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
+			request.Header.Set("X-Visint-Request", "admin")
 			response, err := app.Test(request)
 			if err != nil {
 				t.Fatal(err)
@@ -148,7 +143,7 @@ func TestSignedSessionAuthorizesProtectedRoute(t *testing.T) {
 	})
 
 	request := httptest.NewRequest("POST", "/backend/protected", nil)
-	request.Header.Set(fiber.HeaderAuthorization, "Bearer "+token)
+	request.Header.Set("Cookie", adminSessionCookie+"="+token)
 	response, err := app.Test(request)
 	if err != nil {
 		t.Fatal(err)

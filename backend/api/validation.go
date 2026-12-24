@@ -16,11 +16,7 @@ import (
 )
 
 const (
-	maxTextContentBytes = 512 * 1024
-	maxMarkdownBytes    = 2 * 1024 * 1024
-	maxImageBytes       = 50 * 1024 * 1024
-	maxDocxBytes        = 100 * 1024 * 1024
-	maxURLLength        = 255
+	maxURLLength = 255
 )
 
 func newWriteLimiter() fiber.Handler {
@@ -111,6 +107,9 @@ func validateBJTUURL(value, field string, required bool) (string, error) {
 }
 
 func validatePublicImageURL(value, field string, required bool) (string, error) {
+	if strings.HasPrefix(value, "/backend/public/img/") {
+		return validatePublicImagePath(value, field)
+	}
 	value, err := validateHTTPURL(value, field, required)
 	if err != nil || value == "" {
 		return value, err
@@ -121,10 +120,10 @@ func validatePublicImageURL(value, field string, required bool) (string, error) 
 	}
 	extension := strings.ToLower(filepath.Ext(parsed.Path))
 	switch extension {
-	case ".png", ".jpg", ".jpeg":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp":
 		return value, nil
 	default:
-		return "", validationError(field + "必须是PNG或JPEG图片")
+		return "", validationError(field + "必须是PNG、JPEG、GIF或WebP图片")
 	}
 }
 
@@ -145,8 +144,8 @@ func validatePublicAssetPath(value, field string) (string, error) {
 		return "", validationError(field + "无效")
 	}
 	extension := strings.ToLower(filepath.Ext(strings.SplitN(value, "?", 2)[0]))
-	if extension != ".md" && extension != ".docx" {
-		return "", validationError(field + "必须指向Markdown或DOCX文件")
+	if extension != ".md" && extension != ".docx" && extension != ".pdf" {
+		return "", validationError(field + "必须指向Markdown、PDF或DOCX文件")
 	}
 	return value, nil
 }
@@ -164,10 +163,10 @@ func validatePublicImagePath(value, field string) (string, error) {
 	}
 	extension := strings.ToLower(filepath.Ext(strings.SplitN(value, "?", 2)[0]))
 	switch extension {
-	case ".png", ".jpg", ".jpeg":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp":
 		return value, nil
 	default:
-		return "", validationError(field + "必须是PNG或JPEG图片")
+		return "", validationError(field + "必须是PNG、JPEG、GIF或WebP图片")
 	}
 }
 
@@ -176,17 +175,17 @@ func validateImageFilename(filename string) error {
 		return validationError("图片文件名无效")
 	}
 	switch strings.ToLower(filepath.Ext(filename)) {
-	case ".png", ".jpg", ".jpeg":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp":
 		return nil
 	default:
-		return validationError("仅支持PNG或JPEG图片")
+		return validationError("仅支持PNG、JPEG、GIF或WebP图片")
 	}
 }
 
 func validateDocxFilename(filename string) error {
 	if filename == "" || filename != filepath.Base(filename) || len(filename) > 255 ||
-		strings.ToLower(filepath.Ext(filename)) != ".docx" {
-		return validationError("仅支持DOCX文档")
+		(strings.ToLower(filepath.Ext(filename)) != ".docx" && strings.ToLower(filepath.Ext(filename)) != ".pdf") {
+		return validationError("请上传 DOCX 或 PDF")
 	}
 	return nil
 }

@@ -1,5 +1,5 @@
 <script setup>
-const apiBase = useRuntimeConfig().public.apiBase
+const api = useContentApi()
 const data = {
   links: [
     {
@@ -22,11 +22,11 @@ const under = ref([]);
 const master = ref([]);
 const phd = ref([]);
 
-import axios from "axios";
 
-const jsondata = await axios.get(`${apiBase}/students`);
 
-let t_data = jsondata.data;
+const jsondata = await api.get('students');
+
+let t_data = jsondata;
 
 onMounted(async () => {
   t_data.forEach((student) => {

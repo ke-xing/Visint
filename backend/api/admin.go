@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -32,39 +32,13 @@ func UploadIndex(c *fiber.Ctx) error {
 	if err := validateImageFilename(file.Filename); err != nil {
 		return badValidation(c, err)
 	}
-	if file.Size > maxImageBytes {
-		return c.Status(fiber.StatusRequestEntityTooLarge).SendString("图片超过50MB限制")
-	}
-
-	// 打开要保存的文件
-	src, err := file.Open()
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("无法读取上传文件")
-	}
-	defer src.Close()
 
 	dstPath, err := resolvePublicPath(filepath.Join(folder, filepath.Base(file.Filename)))
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("上传目录或文件名无效")
 	}
 
-	// 先确保目标路径的目录存在，如果不存在则创建
-	err = os.MkdirAll(filepath.Dir(dstPath), os.ModePerm)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("创建上传目录失败")
-	}
-	dst, err := os.Create(dstPath)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存上传文件失败")
-	}
-	defer dst.Close()
-
-	// 将上传的文件内容复制到目标文件
-	if _, err := io.Copy(dst, src); err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存上传文件失败")
-	}
-
-	return c.SendString("图片上传成功")
+	return saveMedia(c, file, dstPath, maxImageBytes)
 }
 
 func IndexImgs(c *fiber.Ctx) error {
@@ -91,8 +65,7 @@ func IndexImgs(c *fiber.Ctx) error {
 		}
 
 		// 检查文件扩展名是否为常见图片格式
-		ext := strings.ToLower(filepath.Ext(d.Name()))
-		if ext == ".jpg" || ext == ".png" || ext == ".jpeg" {
+		if isImageFile(d.Name()) {
 
 			publicPart := ""
 			if index := strings.Index(path, "public"); index != -1 {
@@ -100,7 +73,7 @@ func IndexImgs(c *fiber.Ctx) error {
 			}
 
 			// 拼接字符串
-			finalUrl := "https://icit.bjtu.edu.cn/backend/" + publicPart
+			finalUrl := "/backend/" + publicPart
 			imgData = append(imgData, struct {
 				Name string `json:"name"`
 				Path string `json:"url"`
@@ -188,22 +161,12 @@ func EditProfile(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).SendString("文档路径无效")
 	}
 
-	// 打开文件，使用os.O_WRONLY|os.O_CREATE|os.O_TRUNC模式
-	file, err := os.OpenFile(mdFilePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
+	if filepath.Ext(mdFilePath) != ".md" {
+		return c.Status(400).SendString("正文必须保存为 .md")
 	}
-	defer file.Close()
-
-	// 将接收到的字符串内容转换为字节切片，以便写入文件
-	contentBytes := []byte(content)
-
-	// 将内容写入文件
-	_, err = file.Write(contentBytes)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
+	if err := atomicSave(mdFilePath, strings.NewReader(content)); err != nil {
+		return c.Status(500).SendString("保存失败，原文未替换")
 	}
-
 	return c.Status(fiber.StatusOK).SendString("内容已成功保存到md文件")
 }
 
@@ -219,39 +182,13 @@ func ChangeAvatar(c *fiber.Ctx) error {
 	if err != nil {
 		return badValidation(c, err)
 	}
-	if file.Size > maxImageBytes {
-		return c.Status(fiber.StatusRequestEntityTooLarge).SendString("图片超过50MB限制")
-	}
-
-	// 打开要保存的文件
-	src, err := file.Open()
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("无法读取上传文件")
-	}
-	defer src.Close()
 
 	dstPath, err := resolvePublicPath(validatedPath)
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("图片路径无效")
 	}
 
-	// 先确保目标路径的目录存在，如果不存在则创建
-	err = os.MkdirAll(filepath.Dir(dstPath), os.ModePerm)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("创建图片目录失败")
-	}
-	dst, err := os.Create(dstPath)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存图片失败")
-	}
-	defer dst.Close()
-
-	// 将上传的文件内容复制到目标文件
-	if _, err := io.Copy(dst, src); err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存图片失败")
-	}
-
-	return c.SendString("图片上传成功")
+	return saveMedia(c, file, dstPath, maxImageBytes)
 }
 
 func DeleTeacher(c *fiber.Ctx) error {
@@ -923,9 +860,7 @@ func Login(c *fiber.Ctx) error {
 		HTTPOnly: true,
 		SameSite: "Strict",
 	})
-	return c.JSON(fiber.Map{
-		"accessToken": token,
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func Docx(c *fiber.Ctx) error {
@@ -947,37 +882,24 @@ func Docx(c *fiber.Ctx) error {
 	if err := validateDocxFilename(file.Filename); err != nil {
 		return badValidation(c, err)
 	}
-	if file.Size > maxDocxBytes {
-		return c.Status(fiber.StatusRequestEntityTooLarge).SendString("文档超过100MB限制")
-	}
 
-	// 打开要保存的文件
-	src, err := file.Open()
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("无法读取上传文件")
-	}
-	defer src.Close()
-
-	dstPath, err := resolvePublicPath(filepath.Join("md", "news", filepath.Base(folder)+".docx"))
+	dstPath, err := resolvePublicPath(filepath.Join("md", "news", filepath.Base(folder)+strings.ToLower(filepath.Ext(file.Filename))))
 	if err != nil || folder == "" {
 		return c.Status(fiber.StatusBadRequest).SendString("文档编号无效")
 	}
 
-	// 先确保目标路径的目录存在，如果不存在则创建
-	err = os.MkdirAll(filepath.Dir(dstPath), os.ModePerm)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("创建文档目录失败")
+	var news model.News
+	if err := config.DB.First(&news, "id = ?", folder).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return c.Status(404).SendString("未找到新闻，请先创建记录")
+		}
+		return c.SendStatus(500)
 	}
-	dst, err := os.Create(dstPath)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
+	if err := saveMedia(c, file, dstPath, maxDocxBytes); err != nil || c.Response().StatusCode() != 200 {
+		return err
 	}
-	defer dst.Close()
-
-	// 将上传的文件内容复制到目标文件
-	if _, err := io.Copy(dst, src); err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("保存文档失败")
+	if err := config.DB.Model(&news).Update("md_url", "/backend/public/md/news/"+folder+strings.ToLower(filepath.Ext(file.Filename))).Error; err != nil {
+		return c.Status(500).SendString("文件已保存，但新闻未关联，请重试")
 	}
-
-	return c.SendString("docx上传成功")
+	return c.SendString("文档已保存并关联至新闻")
 }

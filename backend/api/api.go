@@ -8,6 +8,19 @@ import (
 )
 
 func SetupRoutes(app *fiber.App) {
+	app.Use("/backend", func(c *fiber.Ctx) error {
+		c.Set("X-Content-Type-Options", "nosniff")
+		switch c.Method() {
+		case "GET", "HEAD", "OPTIONS":
+		default:
+			// Same-origin admin fetch supplies a non-simple header. No cross-origin
+			// CORS grants: browsers cannot submit it from another origin.
+			if c.Get("X-Visint-Request") != "admin" {
+				return c.SendStatus(fiber.StatusForbidden)
+			}
+		}
+		return c.Next()
+	})
 	// Public frontend reads and assets.
 	app.Static("/backend/public", "./public")
 	app.Get("/backend/teachers", GetTeachers)
@@ -42,6 +55,7 @@ func SetupRoutes(app *fiber.App) {
 	// Every route registered below requires a valid admin session. This includes
 	// legacy add-* endpoints because the old admin UI calls them directly.
 	app.Use("/backend", RequireAdmin)
+	app.Get("/backend/admin/upload-policy", UploadPolicy)
 
 	// Authenticated writes are limited independently from login attempts. This
 	// prevents an administrator credential or session from being used for bulk
@@ -72,14 +86,14 @@ func SetupRoutes(app *fiber.App) {
 
 	// Legacy admin reads and deletes.
 	app.Get("/backend/admin/index/getimg", IndexImgs)
-	adminWrites.Get("/admin/index/delimg", DelImg)
-	adminWrites.Get("/admin/delteacher", DeleTeacher)
-	adminWrites.Get("/admin/delstudent", DeleStudent)
-	adminWrites.Get("/admin/delgradua", DeleGradua)
-	adminWrites.Get("/admin/delaward", DeleAward)
-	adminWrites.Get("/admin/delproject", DeleProject)
-	adminWrites.Get("/admin/delcomposition", DeleComposition)
-	adminWrites.Get("/admin/delteachaward", DeleTeachAward)
-	adminWrites.Get("/admin/delnews", DeleNews)
-	adminWrites.Get("/admin/mkdir", Mkdir)
+	adminWrites.Delete("/admin/index/delimg", DelImg)
+	adminWrites.Delete("/admin/delteacher", DeleTeacher)
+	adminWrites.Delete("/admin/delstudent", DeleStudent)
+	adminWrites.Delete("/admin/delgradua", DeleGradua)
+	adminWrites.Delete("/admin/delaward", DeleAward)
+	adminWrites.Delete("/admin/delproject", DeleProject)
+	adminWrites.Delete("/admin/delcomposition", DeleComposition)
+	adminWrites.Delete("/admin/delteachaward", DeleTeachAward)
+	adminWrites.Delete("/admin/delnews", DeleNews)
+	adminWrites.Post("/admin/mkdir", Mkdir)
 }

@@ -4,7 +4,7 @@ const types = {
   teacher: ['教师', 'teachers', 'name link rank', 'content img md'],
   student: ['学生', 'students', 'name category grade', 'content img md'],
   gradua: ['毕业生', 'gradua', 'name category grade work major', ''],
-  news: ['新闻', 'news', 'title abstract', 'md folder time'],
+  news: ['新闻', 'news', 'title abstract', 'time'],
   award: ['科技奖励', 'awards', 'name rank', 'content img md'],
   project: ['科研项目', 'project', 'name time source', ''],
   composition: ['学科竞赛', 'composition', 'name time teacher award', ''],
@@ -12,6 +12,33 @@ const types = {
 }
 const labels = {name:'名称',link:'个人主页',rank:'排序',category:'类别',grade:'年级 / 奖项',content:'正文',img:'图片地址',md:'文档路径',work:'毕业去向',major:'专业',title:'标题',abstract:'摘要',folder:'新闻图片目录',time:'时间',source:'项目来源',teacher:'指导教师',award:'奖项',level:'级别',man:'完成人'}
 const msg = value => { $('#message').textContent = value }
+let policy
+const assets = $('#assets').elements
+function assetControls() {
+  const op = assets.op.value, image = ['upload','avatar'].includes(op), upload = image || op === 'docx'
+  assets.file.parentElement.hidden = !upload
+  assets.file.multiple = op === 'upload'
+  assets.file.accept = (image ? policy.images : policy.documents).join(',')
+  assets.filename.parentElement.hidden = op !== 'delete'
+  $('#textTools').hidden = op !== 'markdown'
+  $('#policyHint').textContent = upload ? `支持 ${assets.file.accept}，每个文件最多 ${(image ? policy.imageBytes : policy.documentBytes)/1048576} MiB。${op === 'upload' ? '可多选，按顺序上传；同名将替换。' : ''}` :
+    op === 'markdown' ? `导入后可修改，保存上限 ${policy.textBytes/1048576} MiB（UTF-8）。CSV/TSV 按文本导入。` : ''
+}
+assets.op.onchange = () => {assets.file.value=''; assetControls()}
+async function importText() {
+  const file = $('#importText').files[0]
+  if (!file) return
+  if (file.size>policy.textBytes*2) throw Error('源文件过大，请分段导入')
+  const bytes = new Uint8Array(await file.arrayBuffer()), encoding = $('#encoding').value
+  const candidates = encoding!=='auto' ? [encoding] : bytes[0]===255 && bytes[1]===254 ? ['utf-16le'] : bytes[0]===254 && bytes[1]===255 ? ['utf-16be'] : ['utf-8','gb18030']
+  let text
+  for (const enc of candidates) {try {text=new TextDecoder(enc,{fatal:true}).decode(bytes); break} catch {}}
+  if (text === undefined || text.includes('\0')) throw Error('无法识别文本编码，请手动选择，或另存为 UTF-8')
+  text = text.replace(/\r\n?/g,'\n')
+  if (new Blob([text]).size>policy.textBytes) throw Error('转换为 UTF-8 后超出正文上限')
+  if (assets.content.value && !confirm('替换编辑框中的内容？服务器正文尚不会改变。')) return
+  assets.content.value = text; msg('文本已导入。请检查内容，然后保存。')
+}
 // Known routes from the deployment inventory. Markdown and image sections share one editor.
 const pages = {
   home:['首页图片','list','img/index'],profile:['中心简介','markdown','md/profile/profile.md'],
@@ -35,9 +62,11 @@ async function openPage() {
   $('#editor').hidden = true
   $('#assets').parentNode.hidden = kind === 'placeholder'
   $('#assetResult').textContent = ''; $('#assets').reset()
+  assetControls()
   if (records) { $('#type').value = kind; await load(); return }
   if (kind === 'placeholder') { msg('官网此栏目为“待补充”，后端未提供数据接口。'); return }
   const form = $('#assets').elements; form.op.value = kind; form.target.value = target
+  assetControls()
   if (kind === 'markdown') {
     const response = await api('public/'+target)
     if ($('#page').value === path) form.content.value = await response.text()
@@ -46,15 +75,18 @@ async function openPage() {
 }
 function locked() { $('main').hidden = true; $('#login').hidden = false }
 async function api(path, options = {}) {
-  const r = await fetch(`/backend/${path}`, { cache:'no-store', credentials:'same-origin', ...options })
+  const r = await fetch(`/backend/${path}`, { cache:'no-store', credentials:'same-origin', ...options,
+    headers:{...options.headers,'X-Visint-Request':'admin'} })
   if (r.status === 401) locked()
   if (!r.ok) throw Error(`${r.status}：${(await r.text()).slice(0,350)}`)
   return r
 }
 const json = data => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
 const guarded = fn => async e => { e?.preventDefault(); try { await fn(e) } catch (err) { msg(err.message) } }
+$('#importText').onchange = $('#encoding').onchange = guarded(importText)
 $('#login').onsubmit = guarded(async e => {
   await api('admin/login',json(Object.fromEntries(new FormData(e.target))))
+  policy = await (await api('admin/upload-policy')).json()
   e.target.reset(); $('#login').hidden = true; $('main').hidden = false; await openPage()
 })
 let editingId = null
@@ -84,10 +116,26 @@ async function load() {
     li.append(`#${id} ${row.name ?? row.title} `)
     for (const [label,fn] of [['编辑',()=>edit(row)],['删除', async ()=>{
       if (!confirm(`删除 #${id} ${row.name ?? row.title}？`)) return
-      await api(`admin/del${kind}?${new URLSearchParams({id})}`); await load()
+      await api(`admin/del${kind}?${new URLSearchParams({id})}`,{method:'DELETE'}); await load()
     }]]) {
       const button = document.createElement('button'); button.textContent = label
       button.onclick = guarded(fn); li.append(button)
+    }
+    if(kind === 'news') {
+      const button=document.createElement('button');button.textContent='上传或替换文档'
+      button.onclick=()=>{assets.op.value='docx';assets.target.value=id;assetControls();assets.file.click()}
+      li.append(button)
+    }
+    if (['teacher','student','award'].includes(kind) && row.md) {
+      const button=document.createElement('button');button.textContent='编辑正文'
+      button.onclick=guarded(async()=>{
+        const path=String(row.md).replace(/^https?:\/\/icit\.bjtu\.edu\.cn\/backend\/public\/|^\/?backend\/public\/|^\/?public\//,'')
+        if (!/^md\/[^?#\\]+\.md$/i.test(path) || path.split('/').includes('..')) throw Error('此记录没有可编辑的 Markdown 文档')
+        const value=await (await api('public/'+path)).text()
+        if (assets.content.value && !confirm('在编辑框中打开此正文？未保存的编辑将被替换。')) return
+        assets.op.value='markdown';assets.target.value=path;assets.content.value=value;assetControls();assets.content.focus()
+      })
+      li.append(button)
     }
     $('#list').append(li)
   }
@@ -114,14 +162,30 @@ $('#assets').onsubmit = guarded(async e => {
   let path = 'admin/'+paths[op], options = {}
   if (op !== 'list' && !confirm(`确认对 ${target} 执行此操作？`)) return
   if (['upload','avatar','docx'].includes(op)) {
-    if (!f.get('file')?.size) throw Error('请选择文件')
-    const body = new FormData(); body.set('file', f.get('file')); body.set(({upload:'folder',avatar:'img',docx:'id'})[op],target)
-    options = {method:'POST',body}
+    const files = [...assets.file.files]; if (!files.length) throw Error('请选择文件')
+    const limit = op === 'docx' ? policy.documentBytes : policy.imageBytes
+    const results = []; const button = e.target.querySelector('button');button.disabled = true
+    try {
+      for (const [i,file] of files.entries()) {
+        msg(`上传 ${i+1}/${files.length}：${file.name}`)
+        try {
+          if (!file.size || file.size>limit) throw Error(`文件为空或超过 ${limit/1048576} MiB`)
+          const body = new FormData();body.set('file',file);body.set(({upload:'folder',avatar:'img',docx:'id'})[op],target)
+          const response = await api(path,{method:'POST',body});results.push(`${file.name}：${await response.text()}`)
+        } catch(err) {results.push(`${file.name}：失败，${err.message}`)}
+        $('#assetResult').textContent = results.join('\n')
+        if ($('main').hidden) break
+      }
+    } finally {button.disabled = false}
+    msg('处理结束，详见逐项结果。');return
   } else if (op === 'markdown') {
+    if (new Blob([f.get('content')]).size>policy.textBytes) throw Error('正文超出上限')
     path += '?'+new URLSearchParams({md:target}); options = {method:'POST',body:f.get('content')}
   } else {
     const q = new URLSearchParams({folder:target}); if (op === 'delete') q.set('name',f.get('filename'))
     path += '?'+q
+    if (op === 'delete') options.method = 'DELETE'
+    if (op === 'mkdir') options.method = 'POST'
   }
   $('#assetResult').textContent = await (await api(path,options)).text(); msg('操作已完成')
 })
